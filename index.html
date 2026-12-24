@@ -573,13 +573,19 @@
         rawPrice += Number(segment.base_price);
       }
       if (!completeAdjacentTariff) {
-        // Keep legacy direct fares working until the administrator enters every adjacent section.
+        // Keep old tariffs working until every adjacent section has an explicit price.
         const exact = fares.find(f => f.from === stops[oIdx]?.station && f.to === stops[dIdx]?.station);
+        const hasAnyAdjacent = fares.some(f => stops.some((st, i) => i < stops.length - 1 && f.from === st.station && f.to === stops[i + 1].station));
+        const legacy = fares.find(f => f.from === stops[0]?.station && f.to === stops[stops.length - 1]?.station);
         if (exact) rawPrice = Number(exact.base_price);
-        else {
-          const legacy = fares.find(f => f.from === stops[0]?.station && f.to === stops[stops.length - 1]?.station);
+        else if (legacy) {
           const ratio = Math.max(0.35, (dIdx - oIdx) / Math.max(1, stops.length - 1));
-          rawPrice = legacy ? round2(Number(legacy.base_price) * ratio) : (train.unseated ? 9.45 : 88.37);
+          rawPrice = round2(Number(legacy.base_price) * ratio);
+        } else if (!hasAnyAdjacent && fares[0]) {
+          const ratio = Math.max(0.35, (dIdx - oIdx) / Math.max(1, stops.length - 1));
+          rawPrice = round2(Number(fares[0].base_price) * ratio);
+        } else {
+          rawPrice = train.unseated ? 9.45 : 88.37;
         }
       }
       if (!isRexTrain(train) && Number.isInteger(rawPrice)) rawPrice = round2(rawPrice + 0.37);
@@ -976,7 +982,7 @@
         } else if (t.boarding_status !== "boarded" && t.boarding_status !== "alighted" && origin === currentIndex) {
           const board = document.createElement("button"); board.className="btn-success"; board.textContent="Отметить посадку";
           board.onclick=()=>markConductorTicket(t.ticket_number,"boarded"); actions.appendChild(board);
-          const late = document.createElement("button"); late.className="btn-ghost"; late.textContent="Пассажир опаздывает";
+          const late = document.createElement("button"); late.className="btn-ghost"; late.textContent="Проводник опаздывает";
           late.onclick=()=>markConductorTicket(t.ticket_number,"delayed"); actions.appendChild(late);
         } else if (t.boarding_status === "delayed") {
           const done = document.createElement("span"); done.className="status-err"; done.textContent="Посадка пропущена — отмечено опоздание"; actions.appendChild(done);
