@@ -939,13 +939,15 @@
       let red=0,yellow=0,green=0,orange=0,split=0;
       for (let n=1;n<=count;n++) {
         const list = bySeat.get(n) || [];
-        const onboard = list.find(t => t.boarding_status === "boarded" && Number(t.origin_index) <= currentIndex && Number(t.dest_index) > currentIndex);
+        const onboard = list.find(t => t.boarding_status === "boarded" && Number(t.origin_index) <= currentIndex && Number(t.dest_index) >= currentIndex);
+        const exitsHere = onboard && Number(onboard.dest_index) === currentIndex;
         const exitsNext = onboard && Number(onboard.dest_index) === nextIndex;
+        const boardsHere = list.find(t => Number(t.origin_index) === currentIndex && t.boarding_status !== "boarded" && t.boarding_status !== "alighted" && t.boarding_status !== "delayed");
         const boardsNext = list.find(t => Number(t.origin_index) === nextIndex && t.boarding_status !== "alighted" && t.boarding_status !== "delayed");
         let cls=""; let label=String(n);
-        if (exitsNext && boardsNext) { cls="split"; split++; label += " ↔"; }
-        else if (exitsNext) { cls="yellow"; yellow++; label += " ↓"; }
-        else if (boardsNext && !onboard) { cls="orange"; orange++; label += " ↑"; }
+        if ((exitsHere && boardsHere) || (exitsNext && boardsNext)) { cls="split"; split++; label += " ↔"; }
+        else if (exitsHere || exitsNext) { cls="yellow"; yellow++; label += " ↓"; }
+        else if ((boardsHere || boardsNext) && !onboard) { cls="orange"; orange++; label += " ↑"; }
         else if (onboard) { cls="red"; red++; label += " ●"; }
         else { green++; label += " ✓"; }
         const button = document.createElement("button");
