@@ -525,6 +525,22 @@ class Store:
             sys.stdout.write("Терминал откроется в режиме просмотра локальной копии. Продажа и редактор будут недоступны.\n")
             read_key()
 
+    def refresh_cloud(self) -> None:
+        if not self.cloud_ready:
+            return
+        try:
+            snapshot = self.cloud_request("admin_snapshot", {}, admin=True)
+            if isinstance(snapshot.get("db"), dict) and isinstance(snapshot.get("tickets"), list):
+                self.db = snapshot["db"]
+                self.tickets = snapshot["tickets"]
+                self._save_db_local()
+                self._save_tickets_local()
+        except Exception as exc:
+            self.cloud_ready = False
+            self.last_cloud_error = str(exc)
+            sys.stdout.write(f"\n{FG_RED}СВЯЗЬ С ОБЩЕЙ БАЗОЙ ПОТЕРЯНА: {self.last_cloud_error}{RESET}\n")
+            read_key()
+
     def save_db(self) -> None:
         self._save_db_local()
         if self.cloud_ready:
@@ -815,6 +831,7 @@ def main() -> None:
     init_cmd_style()
     store = Store()
     while True:
+        store.refresh_cloud()
         clear()
         cloud_status = f"{FG_GREEN}ОБЛАКО OK{RESET}" if store.cloud_ready else f"{FG_RED}ОФЛАЙН{RESET}"
         sys.stdout.write(f"КАССА  {len(store.trains())}  |  БИЛЕТОВ {len(store.tickets)}  |  {cloud_status}\n\n1 ПРОДАЖА\n2 БИЛЕТ\n3 АДМИН\nESC ВЫХОД\n")
