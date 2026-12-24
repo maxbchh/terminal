@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import ctypes, datetime, getpass, json, os, sys, urllib.error, urllib.request
+import ctypes, datetime, json, os, sys, urllib.error, urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 if os.name == "nt":
@@ -505,7 +505,7 @@ class Store:
             self.last_cloud_error = "Интерактивный ввод ключа недоступен."
             return
         try:
-            self.admin_key = getpass.getpass("Ключ администратора Terminal (ввод скрыт): ").strip()
+            self.admin_key = input("Ключ администратора Terminal (вставка Ctrl+V): ").strip()
             if not self.admin_key:
                 self.last_cloud_error = "Ключ администратора не введён."
                 return
