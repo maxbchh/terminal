@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import ctypes, datetime, json, os, sys, urllib.error, urllib.request
+import ctypes, ctypes.wintypes, datetime, json, os, sys, urllib.error, urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 if os.name == "nt":
@@ -75,22 +75,39 @@ def _credential_path() -> str:
 def _dpapi_protect(data: bytes, decrypt: bool = False) -> bytes:
     if os.name != "nt":
         raise RuntimeError("Защищённое хранилище доступно только в Windows.")
+
     class DATA_BLOB(ctypes.Structure):
-        _fields_ = [("cbData", ctypes.c_uint), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+        _fields_ = [("cbData", ctypes.wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+
+    crypt = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    crypt.CryptProtectData.argtypes = [
+        ctypes.POINTER(DATA_BLOB), ctypes.wintypes.LPCWSTR, ctypes.POINTER(DATA_BLOB),
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.wintypes.DWORD, ctypes.POINTER(DATA_BLOB)
+    ]
+    crypt.CryptProtectData.restype = ctypes.wintypes.BOOL
+    crypt.CryptUnprotectData.argtypes = [
+        ctypes.POINTER(DATA_BLOB), ctypes.POINTER(ctypes.wintypes.LPWSTR),
+        ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.wintypes.DWORD, ctypes.POINTER(DATA_BLOB)
+    ]
+    crypt.CryptUnprotectData.restype = ctypes.wintypes.BOOL
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel.LocalFree.restype = ctypes.c_void_p
+
     source_buf = ctypes.create_string_buffer(data)
     source = DATA_BLOB(len(data), ctypes.cast(source_buf, ctypes.POINTER(ctypes.c_ubyte)))
     target = DATA_BLOB()
-    crypt = ctypes.windll.crypt32
     if decrypt:
         ok = crypt.CryptUnprotectData(ctypes.byref(source), None, None, None, None, 0x1, ctypes.byref(target))
     else:
         ok = crypt.CryptProtectData(ctypes.byref(source), "Terminal admin key", None, None, None, 0x1, ctypes.byref(target))
     if not ok:
-        raise ctypes.WinError()
+        raise ctypes.WinError(ctypes.get_last_error())
     try:
         return ctypes.string_at(target.pbData, target.cbData)
     finally:
-        ctypes.windll.kernel32.LocalFree(target.pbData)
+        kernel.LocalFree(ctypes.cast(target.pbData, ctypes.c_void_p))
 
 
 def load_saved_admin_key() -> str:
@@ -551,13 +568,16 @@ class Store:
             self.last_cloud_error = "Интерактивный ввод ключа недоступен."
             return
         try:
+            credential_path = _credential_path()
             try:
                 self.admin_key = load_saved_admin_key()
-            except Exception:
+            except Exception as load_exc:
                 self.admin_key = ""
+                sys.stdout.write(f"Не удалось прочитать сохранённый ключ ({credential_path}): {load_exc}\\n")
             if self.admin_key:
-                sys.stdout.write("Используется сохранённый ключ Windows...\\n")
+                sys.stdout.write(f"Используется сохранённый ключ Windows: {credential_path}\\n")
             else:
+                sys.stdout.write(f"Хранилище ключа: {credential_path}\\n")
                 self.admin_key = input("Ключ администратора Terminal (вставка Ctrl+V): ").strip()
             if not self.admin_key:
                 self.last_cloud_error = "Ключ администратора не введён."
