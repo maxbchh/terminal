@@ -119,6 +119,14 @@
     }
     .status-ok { color: var(--green); font-weight: 700; }
     .status-err { color: var(--red); font-weight: 700; }
+    .cond-layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .cond-seats{display:grid;grid-template-columns:repeat(4,minmax(48px,1fr));gap:7px}
+    .cond-seat{min-height:48px;border-radius:9px;border:1px solid #b7e0c6;background:#e8f8ee;color:var(--green);font-weight:800}
+    .cond-seat.busy{background:#fdeaea;border-color:#efb5b5;color:var(--red)}
+    .cond-seat.selected{outline:3px solid var(--blue)}
+    .cond-passenger{border:1px solid var(--border);border-radius:12px;padding:10px;margin:8px 0;background:#fff}
+    .cond-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    @media(max-width:760px){.cond-layout{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -130,6 +138,7 @@
     <div class="hdr-actions">
       <button class="btn-secondary" onclick="showView('search')">Купить билет</button>
       <button class="btn-secondary" onclick="showView('tickets')">Заказы (<span id="ticketCount">0</span>)</button>
+      <button class="btn-secondary" onclick="openConductor()">Проводник</button>
       <button class="btn-ghost" onclick="showView('editor')">Редактор</button>
     </div>
   </header>
@@ -246,6 +255,35 @@
     <section id="view-tickets" class="card hidden">
       <h2 style="margin:0 0 10px;">Заказы</h2>
       <div id="ticketsList"></div>
+    </section>
+
+
+    <section id="view-conductor" class="card hidden">
+      <h2 style="margin:0 0 8px;">Рабочее место проводника</h2>
+      <p class="hint">Схема вагона, пассажиры, посадка и высадка. Данные берутся из общей базы Terminal.</p>
+      <div class="grid-2">
+        <div><label>Ключ доступа Terminal</label><input id="conductorAdminKey" type="password" autocomplete="off" placeholder="Ключ доступа" /></div>
+        <div><label>Номер поезда</label><input id="conductorTrainNumber" placeholder="Например, 133Ч" /></div>
+        <div><label>Дата отправления</label><input id="conductorDate" type="date" /></div>
+        <div><label>Номер вагона</label><input id="conductorCarNumber" type="number" min="1" value="1" /></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button class="btn-primary" onclick="loadConductorData()">Подключиться / обновить</button>
+        <button class="btn-success" onclick="showConductorCoach()">Открыть вагон</button>
+        <button class="btn-ghost" onclick="showView('search')">К сайту</button>
+      </div>
+      <div id="conductorStatus" class="hint" style="margin:10px 0;"></div>
+      <div id="conductorWork" class="hidden">
+        <div class="grid-2">
+          <div class="card"><strong id="conductorCoachTitle"></strong></div>
+          <div class="card"><strong id="conductorSeatSummary"></strong></div>
+        </div>
+        <div class="card"><label>Текущая станция</label><select id="conductorStationSelect"></select></div>
+        <div class="cond-layout">
+          <div class="card"><h3>Схема мест</h3><div id="conductorSeatMap" class="cond-seats"></div><div id="conductorSeatDetails" class="hint"></div></div>
+          <div class="card"><h3>Пассажиры вагона</h3><div id="conductorPassengerList"></div></div>
+        </div>
+      </div>
     </section>
 
     <section id="view-editor" class="card hidden">
@@ -448,7 +486,8 @@
       tickets: JSON.parse(localStorage.getItem(STORAGE_TK) || "[]"),
       aliases: JSON.parse(localStorage.getItem(STORAGE_AL) || "null") || { ...DEFAULT_ALIASES },
       search: { fromName: "", toName: "", date: new Date().toISOString().slice(0, 10) },
-      draft: null
+      draft: null,
+      conductorTickets: [], conductorTrain: null, conductorCar: null, conductorSelectedTicket: null
     };
 
     const PASSPORT_CODES_200 = Array.from({ length: 200 }, () => {
@@ -476,7 +515,7 @@
     }
 
     function showView(name) {
-      for (const id of ["search","results","seatmap","passenger","payment","paid","tickets","editor"]) {
+      for (const id of ["search","results","seatmap","passenger","payment","paid","tickets","conductor","editor"]) {
         document.getElementById("view-" + id).classList.toggle("hidden", id !== name);
       }
       if (name === "tickets") renderTickets();
