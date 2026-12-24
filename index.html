@@ -537,7 +537,8 @@
       });
     }
 
-    function runSearch() {
+    async function runSearch() {
+      await loadCloud();
       const fromName = resolveStation(document.getElementById("fromInput").value);
       const toName = resolveStation(document.getElementById("toInput").value);
       const date = document.getElementById("dateInput").value || new Date().toISOString().slice(0, 10);
