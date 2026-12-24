@@ -519,13 +519,17 @@
       return isPk ? round2(rawPrice * 1.2) : round2(rawPrice);
     }
 
+    function ticketDate(dateIso) {
+      return String(dateIso || "").split("-").reverse().join(".");
+    }
+
     function isSeatBusy(trainNum, dateIso, carNo, seatNo, oIdx, dIdx) {
       return state.tickets.some(tk => {
         const seats = Array.isArray(tk.seats_list) && tk.seats_list.length
           ? tk.seats_list.map(Number)
           : [Number(tk.seat_number)];
         return tk.train_number === trainNum &&
-          tk.departure_date === dateIso &&
+          tk.departure_date === ticketDate(dateIso) &&
           Number(tk.car_number) === Number(carNo) &&
           seats.includes(Number(seatNo)) &&
           Math.max(oIdx, Number(tk.origin_index || 0)) < Math.min(dIdx, Number(tk.dest_index || 999));
@@ -733,7 +737,7 @@
         destination_station: d.train.stops[d.dIdx].station,
         origin_index: d.oIdx,
         dest_index: d.dIdx,
-        departure_date: d.dateIso,
+        departure_date: ticketDate(d.dateIso),
         departure_time: d.train.stops[d.oIdx].departure || "",
         arrival_time: d.train.stops[d.dIdx].arrival || "",
         car_number: d.unseated ? null : d.carNumber,
