@@ -65,6 +65,52 @@ def is_unseated_train(train: Dict[str, Any] | str) -> bool:
     return len(digits) == 4 and digits.startswith(("6", "7"))
 
 
+def _credential_path() -> str:
+    root = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    folder = os.path.join(root, "Terminal")
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, "admin_key.dpapi")
+
+
+def _dpapi_protect(data: bytes, decrypt: bool = False) -> bytes:
+    if os.name != "nt":
+        raise RuntimeError("Защищённое хранилище доступно только в Windows.")
+    class DATA_BLOB(ctypes.Structure):
+        _fields_ = [("cbData", ctypes.c_uint), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+    source_buf = ctypes.create_string_buffer(data)
+    source = DATA_BLOB(len(data), ctypes.cast(source_buf, ctypes.POINTER(ctypes.c_ubyte)))
+    target = DATA_BLOB()
+    crypt = ctypes.windll.crypt32
+    if decrypt:
+        ok = crypt.CryptUnprotectData(ctypes.byref(source), None, None, None, None, 0x1, ctypes.byref(target))
+    else:
+        ok = crypt.CryptProtectData(ctypes.byref(source), "Terminal admin key", None, None, None, 0x1, ctypes.byref(target))
+    if not ok:
+        raise ctypes.WinError()
+    try:
+        return ctypes.string_at(target.pbData, target.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(target.pbData)
+
+
+def load_saved_admin_key() -> str:
+    path = _credential_path()
+    if not os.path.exists(path):
+        return ""
+    with open(path, "rb") as f:
+        encrypted = f.read()
+    return _dpapi_protect(encrypted, decrypt=True).decode("utf-8")
+
+
+def save_admin_key(key: str) -> None:
+    encrypted = _dpapi_protect(key.encode("utf-8"))
+    path = _credential_path()
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(encrypted)
+    os.replace(tmp, path)
+
+
 def init_cmd_style() -> None:
     if os.name != "nt":
         return
@@ -505,7 +551,14 @@ class Store:
             self.last_cloud_error = "Интерактивный ввод ключа недоступен."
             return
         try:
-            self.admin_key = input("Ключ администратора Terminal (вставка Ctrl+V): ").strip()
+            try:
+                self.admin_key = load_saved_admin_key()
+            except Exception:
+                self.admin_key = ""
+            if self.admin_key:
+                sys.stdout.write("Используется сохранённый ключ Windows...\\n")
+            else:
+                self.admin_key = input("Ключ администратора Terminal (вставка Ctrl+V): ").strip()
             if not self.admin_key:
                 self.last_cloud_error = "Ключ администратора не введён."
                 return
@@ -516,6 +569,11 @@ class Store:
             self.tickets = snapshot["tickets"]
             self._save_db_local()
             self._save_tickets_local()
+            try:
+                save_admin_key(self.admin_key)
+                sys.stdout.write("Ключ сохранён в защищённом хранилище Windows.\\n")
+            except Exception as save_exc:
+                sys.stdout.write(f"Не удалось сохранить ключ: {save_exc}\\n")
             self.cloud_ready = True
             self.last_cloud_error = ""
         except Exception as exc:
