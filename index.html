@@ -1077,7 +1077,7 @@
         if (current && result.ticket) Object.assign(current,result.ticket);
         showConductorCoach();
         status.textContent = nextStatus === "boarded" ? "Посадка отмечена и сохранена." :
-          nextStatus === "alighted" ? "Высадка отмечена, место освобождено." : "Опоздание пассажира отмечено.";
+          nextStatus === "alighted" ? "Высадка отмечена, место освобождено." : "Отмечено: проводник задерживается, посадка пропущена.";
       } catch (e) {
         status.textContent = "Не удалось сохранить отметку: " + e.message;
       }
