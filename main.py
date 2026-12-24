@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import ctypes, datetime, json, os, sys, urllib.request
+import ctypes, datetime, getpass, json, os, sys, urllib.error, urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 if os.name == "nt":
@@ -26,7 +26,9 @@ RESET, BG_BLACK, FG_WHITE = "\033[0m", "\033[40m", "\033[97m"
 FG_GREEN, FG_YELLOW, FG_RED = "\033[92m", "\033[93m", "\033[91m"
 REVERSE, BOLD = "\033[7m", "\033[1m"
 
-UPDATE_URL = "https://raw.githubusercontent.com/maxbchh/pos-kassa/main/main.py"
+UPDATE_URL = "https://raw.githubusercontent.com/maxbchh/terminal/main/main.py"
+TERMINAL_API_URL = "https://yycaxmfljqzfkjukplkz.supabase.co/functions/v1/terminal-api"
+TERMINAL_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5Y2F4bWZsanF6ZmtqdWtwbGt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTM1MDEsImV4cCI6MjEwOTM2OTUwMX0.S9y6--cPU-c0uSxNHWdO6ede8uXm65iRhCyWYIKio6Y"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -419,20 +421,24 @@ def build_db() -> Dict[str, Any]:
 
 class Store:
     def __init__(self) -> None:
+        self.cloud_ready = False
+        self.admin_key = ""
+        self.last_cloud_error = ""
         os.makedirs(DATA_DIR, exist_ok=True)
         if not os.path.exists(DB_FILE):
             self.db = build_db()
-            self.save_db()
+            self._save_db_local()
         else:
             with open(DB_FILE, "r", encoding="utf-8") as f:
                 self.db = json.load(f)
             self._migrate()
         if not os.path.exists(TICKETS_FILE):
             self.tickets: List[Dict[str, Any]] = []
-            self.save_tickets()
+            self._save_tickets_local()
         else:
             with open(TICKETS_FILE, "r", encoding="utf-8") as f:
                 self.tickets = json.load(f)
+        self.connect_cloud()
 
     def _migrate(self) -> None:
         changed = False
@@ -460,13 +466,88 @@ class Store:
         if changed:
             self.save_db()
 
-    def save_db(self) -> None:
+    def _save_db_local(self) -> None:
         with open(DB_FILE, "w", encoding="utf-8") as f:
             json.dump(self.db, f, ensure_ascii=False, indent=2)
 
-    def save_tickets(self) -> None:
+    def _save_tickets_local(self) -> None:
         with open(TICKETS_FILE, "w", encoding="utf-8") as f:
             json.dump(self.tickets, f, ensure_ascii=False, indent=2)
+
+    def cloud_request(self, action: str, payload: Optional[Dict[str, Any]] = None, admin: bool = False) -> Dict[str, Any]:
+        url = f"{TERMINAL_API_URL}?action={action}"
+        headers = {
+            "apikey": TERMINAL_ANON_KEY,
+            "Authorization": f"Bearer {TERMINAL_ANON_KEY}",
+            "Content-Type": "application/json",
+        }
+        if admin:
+            headers["x-terminal-admin"] = self.admin_key
+        data = None
+        method = "GET"
+        if payload is not None:
+            body = {"action": action, **payload}
+            data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            method = "POST"
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                raw = response.read().decode("utf-8")
+                return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"HTTP {exc.code}: {detail[:400]}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Нет соединения с Supabase: {exc.reason}") from exc
+
+    def connect_cloud(self) -> None:
+        if not sys.stdin.isatty():
+            self.last_cloud_error = "Интерактивный ввод ключа недоступен."
+            return
+        try:
+            self.admin_key = getpass.getpass("Ключ администратора Terminal (ввод скрыт): ").strip()
+            if not self.admin_key:
+                self.last_cloud_error = "Ключ администратора не введён."
+                return
+            snapshot = self.cloud_request("admin_snapshot", {}, admin=True)
+            if not isinstance(snapshot.get("db"), dict) or not isinstance(snapshot.get("tickets"), list):
+                raise RuntimeError("Общая база вернула неполный ответ.")
+            self.db = snapshot["db"]
+            self.tickets = snapshot["tickets"]
+            self._save_db_local()
+            self._save_tickets_local()
+            self.cloud_ready = True
+            self.last_cloud_error = ""
+        except Exception as exc:
+            self.cloud_ready = False
+            self.last_cloud_error = str(exc)
+            sys.stdout.write(f"\n{FG_RED}ОБЛАЧНАЯ БАЗА НЕ ПОДКЛЮЧЕНА: {self.last_cloud_error}{RESET}\n")
+            sys.stdout.write("Терминал откроется в режиме просмотра локальной копии. Продажа и редактор будут недоступны.\n")
+            read_key()
+
+    def save_db(self) -> None:
+        self._save_db_local()
+        if self.cloud_ready:
+            try:
+                self.cloud_request("save_catalog", {"db": self.db}, admin=True)
+                self.last_cloud_error = ""
+            except Exception as exc:
+                self.cloud_ready = False
+                self.last_cloud_error = str(exc)
+                sys.stdout.write(f"\n{FG_RED}НЕ УДАЛОСЬ СОХРАНИТЬ В ОБЩУЮ БАЗУ: {self.last_cloud_error}{RESET}\n")
+                read_key()
+
+    def save_tickets(self) -> None:
+        self._save_tickets_local()
+
+    def issue_ticket(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        if not self.cloud_ready:
+            raise RuntimeError("Общая база не подключена. Продажа отменена.")
+        result = self.cloud_request("issue_ticket", {"record": record}, admin=True)
+        ticket = result.get("ticket")
+        if not isinstance(ticket, dict) or not ticket.get("ticket_number"):
+            raise RuntimeError("Сервер не вернул номер билета.")
+        return ticket
 
     def trains(self) -> List[Dict[str, Any]]:
         out: List[Dict[str, Any]] = []
@@ -483,12 +564,17 @@ class Store:
         return next((t for t in self.trains() if digits and "".join(c for c in t["number"] if c.isdigit()) == digits), None)
 
     def is_busy(self, train_num: str, date_str: str, car_no: int, seat: int, o_idx: int, d_idx: int) -> bool:
-        return any(
-            tk.get("seat_number") is not None and tk["train_number"] == train_num and tk["departure_date"] == date_str
-            and tk["car_number"] == car_no and tk["seat_number"] == seat
-            and max(o_idx, tk["origin_index"]) < min(d_idx, tk["dest_index"])
-            for tk in self.tickets
-        )
+        for tk in self.tickets:
+            if tk.get("train_number") != train_num or tk.get("departure_date") != date_str:
+                continue
+            if tk.get("car_number") != car_no:
+                continue
+            seats = tk.get("seats_list") or [tk.get("seat_number")]
+            if not any(x is not None and int(x) == seat for x in seats):
+                continue
+            if max(o_idx, int(tk.get("origin_index", 0))) < min(d_idx, int(tk.get("dest_index", 999))):
+                return True
+        return False
 
 
 def _apply_car_type(car: Dict[str, Any], raw_type: str) -> None:
@@ -564,6 +650,11 @@ def station_schedule(store: Store) -> None:
 
 
 def admin_menu(store: Store) -> None:
+    if not store.cloud_ready:
+        clear()
+        sys.stdout.write(f"{FG_RED}АДМИНКА НЕДОСТУПНА: нет подключения к общей базе Terminal.{RESET}\n")
+        read_key()
+        return
     while True:
         clear()
         sys.stdout.write("1 создать поезд  2 удалить  3 состав  4 расписание по станции  5 снять/вернуть с рейса  6 билеты  7 ОБНОВИТЬ  ESC\n")
@@ -657,6 +748,11 @@ def pick_seat(store: Store, train: Dict[str, Any], car_idx: int, date_str: str, 
 
 
 def sell_ticket(store: Store) -> None:
+    if not store.cloud_ready:
+        clear()
+        sys.stdout.write(f"{FG_RED}ПРОДАЖА НЕДОСТУПНА: подключи общую базу Terminal.{RESET}\n")
+        read_key()
+        return
     clear()
     train = store.find_train(ask("ВВЕДИТЕ НОМЕР ПОЕЗДА:"))
     if not train:
@@ -695,13 +791,23 @@ def sell_ticket(store: Store) -> None:
         seat_line = f"ВАГОН №{car_no} {car_label} | МЕСТО {seat}"
     if not confirm_enter_esc(f"ОФОРМИТЬ БИЛЕТ {fio} ({seat_line})?"): return
     record = {
-        "ticket_number": f"{len(store.tickets) + 1:06d}", "train_number": train["number"], "train_name": train["name"],
+        "ticket_number": "", "source": "terminal",
+        "train_number": train["number"], "train_name": train["name"],
         "route": train["route"], "message": train["message"], "origin_station": stops[o_idx]["station"],
         "destination_station": stops[d_idx]["station"], "origin_index": o_idx, "dest_index": d_idx,
         "departure_date": date_fmt, "departure_time": dep, "arrival_time": arr, "car_number": car_no,
-        "car_label": car_label, "seat_number": seat, "seat_line": seat_line, "passenger_fio": fio,
+        "car_label": car_label, "seat_number": seat, "seats_list": [seat] if seat is not None else [],
+        "seat_line": seat_line, "passenger_fio": fio,
     }
-    store.tickets.append(record); store.save_tickets()
+    try:
+        record.update(store.issue_ticket(record))
+    except Exception as exc:
+        clear()
+        sys.stdout.write(f"{FG_RED}ОШИБКА ОФОРМЛЕНИЯ: {exc}{RESET}\n")
+        read_key()
+        return
+    store.tickets.append(record)
+    store.save_tickets()
     clear(); sys.stdout.write(TICKET_TEMPLATE.format(**record)); read_key()
 
 
@@ -710,7 +816,8 @@ def main() -> None:
     store = Store()
     while True:
         clear()
-        sys.stdout.write(f"КАССА  {len(store.trains())}  |  БИЛЕТОВ {len(store.tickets)}\n\n1 ПРОДАЖА\n2 БИЛЕТ\n3 АДМИН\nESC ВЫХОД\n")
+        cloud_status = f"{FG_GREEN}ОБЛАКО OK{RESET}" if store.cloud_ready else f"{FG_RED}ОФЛАЙН{RESET}"
+        sys.stdout.write(f"КАССА  {len(store.trains())}  |  БИЛЕТОВ {len(store.tickets)}  |  {cloud_status}\n\n1 ПРОДАЖА\n2 БИЛЕТ\n3 АДМИН\nESC ВЫХОД\n")
         k = read_key().upper()
         if k == "ESC": clear(); break
         if k == "1": sell_ticket(store)
