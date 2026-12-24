@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>МЖД — Ваш поезд</title>
+  <style>
+    :root {
+      --blue: #0b63c7;
+      --blue-dark: #084a96;
+      --bg: #f2f5f9;
+      --card: #ffffff;
+      --text: #142033;
+      --muted: #5d6b7e;
+      --border: #dce3ec;
+      --green: #1b8a4b;
+      --red: #c63636;
+      --amber: #b87400;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: linear-gradient(135deg, var(--blue-dark), var(--blue));
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(11, 99, 199, 0.25);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+    .brand-badge {
+      background: #fff; color: var(--blue); border-radius: 8px;
+      padding: 4px 8px; font-size: 12px; letter-spacing: 0.5px;
+    }
+    .hdr-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 0; border-radius: 10px; padding: 10px 14px;
+      font-weight: 600; cursor: pointer; font-size: 14px;
+      transition: transform 0.06s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-secondary { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+    .btn-ghost { background: #e8eef6; color: var(--text); }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-danger { background: var(--red); color: #fff; }
+    .container { max-width: 980px; margin: 18px auto; padding: 0 14px 48px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(16, 32, 56, 0.05);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); font-size: 14px; background: #fff; color: var(--text);
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .days-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+    .day-pill {
+      padding: 8px 14px; border-radius: 999px; background: #fff;
+      border: 1px solid var(--border); color: var(--text); white-space: nowrap; font-size: 13px;
+    }
+    .day-pill.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .train-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 12px;
+    }
+    .train-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .times { font-size: 20px; font-weight: 800; }
+    .sub { color: var(--muted); font-size: 13px; }
+    .fare-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-top: 1px dashed var(--border); margin-top: 10px; gap: 10px; flex-wrap: wrap;
+    }
+    .price-link {
+      background: #eef5ff; color: var(--blue); border: 1px solid #c5dcf9;
+      padding: 8px 12px; border-radius: 10px; font-weight: 700;
+    }
+    .cars-grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .car-chip {
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; min-width: 112px; text-align: left;
+    }
+    .car-chip.active { border-color: var(--blue); background: #eaf2fd; box-shadow: inset 0 0 0 1px var(--blue); }
+    .car-chip .tag { font-size: 11px; font-weight: 700; color: var(--amber); }
+    .coach {
+      background: #f8fafc; border: 2px solid #9db3cc; border-radius: 18px;
+      padding: 14px; margin-top: 12px;
+    }
+    .coupe-grid { display: grid; grid-template-columns: repeat(9, minmax(64px, 1fr)); gap: 8px; overflow-x: auto; }
+    .coupe {
+      background: #fff; border: 1px solid #c5d3e3; border-radius: 10px;
+      padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    }
+    .seat {
+      padding: 6px 2px; border-radius: 6px; font-size: 12px; font-weight: 700;
+      border: 1px solid #b7e0c6; background: #e8f8ee; color: var(--green);
+    }
+    .seat.busy { background: #fdeaea; border-color: #f1bcbc; color: var(--red); cursor: not-allowed; }
+    .seat.selected { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .hidden { display: none !important; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+    .ticket-box {
+      border: 2px dashed var(--blue); border-radius: 14px; padding: 18px;
+      background: #fbfdff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap;
+    }
+    .status-ok { color: var(--green); font-weight: 700; }
+    .status-err { color: var(--red); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-badge">МЖД</span>
+      <span>Ваш поезд</span>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn-secondary" onclick="showView('search')">Купить билет</button>
+      <button class="btn-secondary" onclick="showView('tickets')">Заказы (<span id="ticketCount">0</span>)</button>
+      <button class="btn-ghost" onclick="showView('editor')">Редактор</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <section id="view-search" class="card">
+      <h2 style="margin:0 0 12px;">Поиск билетов</h2>
+      <div class="grid-2">
+        <div>
+          <label>Откуда</label>
+          <input id="fromInput" list="stationsList" placeholder="Станция, о.п. или км" oninput="resolveStationHint('fromInput','fromHint')" />
+          <div id="fromHint" class="hint"></div>
+        </div>
+        <div>
+          <label>Куда</label>
+          <input id="toInput" list="stationsList" placeholder="Станция, о.п. или км" oninput="resolveStationHint('toInput','toHint')" />
+          <div id="toHint" class="hint"></div>
+        </div>
+        <div>
+          <label>Дата</label>
+          <input id="dateInput" type="date" />
+        </div>
+      </div>
+      <datalist id="stationsList"></datalist>
+      <div style="margin-top:14px;">
+        <button class="btn-primary" onclick="runSearch()">Найти поезда</button>
+      </div>
+    </section>
+
+    <section id="view-results" class="hidden">
+      <div class="days-bar" id="daysBar"></div>
+      <div id="trainsList"></div>
+    </section>
+
+    <section id="view-seatmap" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <h2 id="seatmapTitle" style="margin:0;">Выбор вагона и места</h2>
+          <div id="seatmapSub" class="sub"></div>
+        </div>
+        <button class="btn-ghost" onclick="showView('results')">Назад</button>
+      </div>
+      <div class="cars-grid" id="carsGrid"></div>
+      <div class="coach">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <span id="carInfo" class="sub"></span>
+          <span class="sub">Вагон 36 мест</span>
+        </div>
+        <div class="coupe-grid" id="coupeGrid"></div>
+      </div>
+      <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div id="selectedSummary" style="font-weight:700;"></div>
+        <button class="btn-success" onclick="goToPassenger()">Подтвердить</button>
+      </div>
+    </section>
+
+    <section id="view-passenger" class="card hidden">
+      <h2 style="margin:0 0 12px;">Пассажир</h2>
+      <div id="passengerSummary" class="card" style="background:#f6f9fc;"></div>
+      <div class="grid-2">
+        <div>
+          <label>Ф.И.О.</label>
+          <input id="fioInput" />
+        </div>
+        <div id="docTypeWrap">
+          <label>Документ</label>
+          <select id="docTypeSelect">
+            <option value="Паспорт">Паспорт</option>
+            <option value="Свидетельство о рождении">Свидетельство о рождении</option>
+            <option value="Телефон">Номер телефона</option>
+          </select>
+        </div>
+        <div id="docValueWrap">
+          <label id="docValueLabel">Номер / код</label>
+          <input id="docValueInput" placeholder="MP..." />
+        </div>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button id="scanBtn" class="btn-ghost" onclick="scanPassportCode()">Сканировать паспорт</button>
+        <button class="btn-primary" onclick="goToPayment()">Далее</button>
+        <button class="btn-ghost" onclick="backFromPassenger()">Назад</button>
+      </div>
+    </section>
+
+    <section id="view-payment" class="card hidden">
+      <h2 style="margin:0 0 12px;">Оплата картой</h2>
+      <div id="paymentInfo" class="sub" style="margin-bottom:12px;"></div>
+      <div class="grid-2">
+        <div>
+          <label>Номер карты</label>
+          <input id="cardNum" placeholder="0000 0000 0000 0000" />
+        </div>
+        <div>
+          <label>Срок / CVC</label>
+          <input id="cardExp" placeholder="MM/YY  CVC" />
+        </div>
+      </div>
+      <div style="margin-top:14px; display:flex; gap:10px;">
+        <button class="btn-success" onclick="payTicket()">Оплатить картой</button>
+        <button class="btn-ghost" onclick="showView('passenger')">Назад</button>
+      </div>
+    </section>
+
+    <section id="view-paid" class="card hidden">
+      <h2 class="status-ok" style="margin:0 0 10px;">Билет оплачен</h2>
+      <div id="paidTicketBox" class="ticket-box"></div>
+      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn-primary" onclick="showView('search')">Новый поиск</button>
+        <button class="btn-ghost" onclick="downloadJson('tickets_db.json', state.tickets)">Экспорт tickets_db.json</button>
+      </div>
+    </section>
+
+    <section id="view-tickets" class="card hidden">
+      <h2 style="margin:0 0 10px;">Заказы</h2>
+      <div id="ticketsList"></div>
+    </section>
+
+    <section id="view-editor" class="card hidden">
+      <h2 style="margin:0 0 10px;">Редактор</h2>
+
+      <div class="card" style="background:#f8fafc;">
+        <h3 style="margin:0 0 8px;">GitHub</h3>
+        <div class="grid-2">
+          <div>
+            <label>Репозиторий</label>
+            <input id="ghRepo" value="maxbchh/terminal" />
+          </div>
+          <div>
+            <label>Ветка</label>
+            <input id="ghBranch" value="main" />
+          </div>
+          <div>
+            <label>Токен</label>
+            <input id="ghToken" type="password" />
+          </div>
+        </div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="pullFromGitHub()">Загрузить</button>
+          <button class="btn-success" onclick="pushToGitHub()">Сохранить в GitHub</button>
+          <button class="btn-ghost" onclick="downloadJson('trains_db.json', state.db)">Экспорт trains_db.json</button>
+          <button class="btn-ghost" onclick="downloadJson('tickets_db.json', state.tickets)">Экспорт tickets_db.json</button>
+          <label class="btn-ghost" style="padding:10px 14px; border-radius:10px; cursor:pointer; margin:0;">
+            Импорт JSON <input type="file" accept=".json" style="display:none;" onchange="importJsonFile(event)" />
+          </label>
+        </div>
+        <div id="syncStatus" class="hint" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 8px;">Тарифы и ПК+</h3>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div>
+            <label>Поезд</label>
+            <select id="editorTrainSelect" onchange="renderEditorTrain()"></select>
+          </div>
+          <div>
+            <label>Вагоны ПК+</label>
+            <input id="editorPkInput" onchange="saveEditorPk()" />
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Участок</th><th>Купейный, BYN</th><th>ПК+, BYN</th><th></th></tr>
+          </thead>
+          <tbody id="faresTableBody"></tbody>
+        </table>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="addFareSegment()">Добавить участок</button>
+          <button class="btn-ghost" onclick="generateTrainFares()">Сгенерировать цены</button>
+          <button class="btn-success" onclick="saveEditorChanges()">Сохранить</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 8px;">Станции и о.п.</h3>
+        <textarea id="aliasesEditor" rows="4"></textarea>
+        <div style="margin-top:8px;">
+          <button class="btn-ghost" onclick="saveAliases()">Сохранить</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_DB = "mjd_terminal_db_v1";
+    const STORAGE_TK = "mjd_terminal_tickets_v1";
+    const STORAGE_AL = "mjd_terminal_aliases_v1";
+
+    const DEFAULT_ALIASES = {
+      "192": "о.п. 192 км",
+      "192 километр": "о.п. 192 км",
+      "о.п. 192 километр": "о.п. 192 км",
+      "москва": "Москва-Пассажирская-Киевская",
+      "сухиничи": "Сухиничи-Главные",
+      "краснодар": "Краснодар-1",
+      "тимашевская": "Тимашевская-1"
+    };
+
+    const PK_DEFAULT = [1, 3, 9, 21];
+
+    function round2(val) {
+      return Math.round(Number(val) * 100) / 100;
+    }
+
+    function fmtByn(val) {
+      return `${round2(val).toFixed(2).replace(".", ",")} BYN`;
+    }
+
+    function isRexTrain(train) {
+      const s = `${train.number || ""} ${train.name || ""} ${train.category || ""}`.toLowerCase();
+      return s.includes("рэкс") || s.includes("rex");
+    }
+
+    function makeFractionalPrice(minByn, maxByn, allowInteger = false) {
+      for (let i = 0; i < 40; i++) {
+        const raw = minByn + Math.random() * (maxByn - minByn);
+        const val = allowInteger && Math.random() < 0.35 ? Math.round(raw) : round2(raw);
+        if (allowInteger) return val;
+        const pk = round2(val * 1.2);
+        if (!Number.isInteger(val) && !Number.isInteger(pk) && Math.round(val * 100) % 100 !== 0) {
+          return val;
+        }
+      }
+      return round2(Math.floor(minByn) + 0.89);
+    }
+
+    function makeConsist(count = 21, pkCars = PK_DEFAULT) {
+      const pkSet = new Set(pkCars);
+      return Array.from({ length: count }, (_, i) => {
+        const n = i + 1;
+        const isPk = pkSet.has(n);
+        return { car_number: n, car_type: isPk ? "ПК+" : "К", car_label: isPk ? "ПК+" : "Купейный", seats_count: 36 };
+      });
+    }
+
+    function defaultDb() {
+      return {
+        sections: {
+          kiev_course: {
+            title: "Киевский ход",
+            trains: [
+              {
+                number: "133Ч", name: "СОЮЗ", category: "Международные",
+                route: "Минск-Москва", message: "Москва-Сухиничи", unseated: false,
+                stops: [
+                  { station: "Москва-Пассажирская-Киевская", arrival: null, departure: "09:03" },
+                  { station: "Апрелевка", arrival: "09:41", departure: "09:43" },
+                  { station: "Бекасово-1", arrival: "09:49", departure: "09:51" },
+                  { station: "Малоярославец", arrival: "10:15", departure: "10:17" },
+                  { station: "Калуга-2", arrival: "10:42", departure: "10:44" },
+                  { station: "Сухиничи-Главные", arrival: "11:09", departure: null }
+                ],
+                consist: makeConsist(21, PK_DEFAULT),
+                segment_fares: [
+                  { from: "Москва-Пассажирская-Киевская", to: "Апрелевка", base_price: 43.89 },
+                  { from: "Москва-Пассажирская-Киевская", to: "Калуга-2", base_price: 94.37 },
+                  { from: "Москва-Пассажирская-Киевская", to: "Сухиничи-Главные", base_price: 118.64 },
+                  { from: "Малоярославец", to: "Сухиничи-Главные", base_price: 67.42 }
+                ]
+              },
+              {
+                number: "134Ч", name: "СОЮЗ", category: "Международные",
+                route: "Москва-Минск", message: "Сухиничи-Москва", unseated: false,
+                stops: [
+                  { station: "Сухиничи-Главные", arrival: null, departure: "13:09" },
+                  { station: "Калуга-2", arrival: "13:37", departure: "13:39" },
+                  { station: "Малоярославец", arrival: "14:04", departure: "14:06" },
+                  { station: "Бекасово-1", arrival: "14:34", departure: "14:36" },
+                  { station: "Апрелевка", arrival: "14:43", departure: "14:45" },
+                  { station: "Москва-Пассажирская-Киевская", arrival: "15:21", departure: null }
+                ],
+                consist: makeConsist(21, PK_DEFAULT),
+                segment_fares: [
+                  { from: "Сухиничи-Главные", to: "Москва-Пассажирская-Киевская", base_price: 118.64 },
+                  { from: "Калуга-2", to: "Москва-Пассажирская-Киевская", base_price: 94.37 }
+                ]
+              },
+              {
+                number: "6501", name: "Пригородный ЭП", category: "Пригородные электропоезда",
+                route: "Москва-Апрелевка", message: "Киевское направление", unseated: true,
+                stops: [
+                  { station: "Москва-Пассажирская-Киевская", arrival: null, departure: "15:40" },
+                  { station: "Очаково", arrival: "15:52", departure: "15:53" },
+                  { station: "о.п. 192 км", arrival: "16:04", departure: "16:05" },
+                  { station: "Апрелевка", arrival: "16:30", departure: null }
+                ],
+                consist: [],
+                segment_fares: [
+                  { from: "Москва-Пассажирская-Киевская", to: "Апрелевка", base_price: 7.45 }
+                ]
+              }
+            ]
+          },
+          kuban: {
+            title: "Кубань",
+            trains: [
+              {
+                number: "6703", name: "Кубань", category: "Пригородные электропоезда",
+                route: "Краснодар-1 — Тимашевская-1", message: "Пригородный ЭП", unseated: true,
+                stops: [
+                  { station: "Краснодар-1", arrival: null, departure: "09:37" },
+                  { station: "Краснодар-2", arrival: "09:48", departure: "09:49" },
+                  { station: "Тимашевская-1", arrival: "11:00", departure: null }
+                ],
+                consist: [],
+                segment_fares: [
+                  { from: "Краснодар-1", to: "Тимашевская-1", base_price: 11.28 }
+                ]
+              }
+            ]
+          }
+        }
+      };
+    }
+
+    const state = {
+      db: JSON.parse(localStorage.getItem(STORAGE_DB) || "null") || defaultDb(),
+      tickets: JSON.parse(localStorage.getItem(STORAGE_TK) || "[]"),
+      aliases: JSON.parse(localStorage.getItem(STORAGE_AL) || "null") || { ...DEFAULT_ALIASES },
+      search: { fromName: "", toName: "", date: new Date().toISOString().slice(0, 10) },
+      draft: null
+    };
+
+    const PASSPORT_CODES_200 = Array.from({ length: 200 }, () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+      let body = "";
+      for (let k = 0; k < 10; k++) body += chars[Math.floor(Math.random() * chars.length)];
+      return `MP${body}`;
+    });
+
+    function allTrains() {
+      return Object.values(state.db.sections || {}).flatMap(s => s.trains || []);
+    }
+
+    function refreshStationsList() {
+      const dl = document.getElementById("stationsList");
+      dl.innerHTML = [...new Set(allTrains().flatMap(t => t.stops.map(s => s.station)))].map(s => `<option value="${s}">`).join("");
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_DB, JSON.stringify(state.db));
+      localStorage.setItem(STORAGE_TK, JSON.stringify(state.tickets));
+      localStorage.setItem(STORAGE_AL, JSON.stringify(state.aliases));
+      document.getElementById("ticketCount").textContent = state.tickets.length;
+      refreshStationsList();
+    }
+
+    function showView(name) {
+      for (const id of ["search","results","seatmap","passenger","payment","paid","tickets","editor"]) {
+        document.getElementById("view-" + id).classList.toggle("hidden", id !== name);
+      }
+      if (name === "tickets") renderTickets();
+      if (name === "editor") renderEditor();
+    }
+
+    function resolveStation(raw) {
+      const q = (raw || "").trim().toLowerCase();
+      if (!q) return null;
+      if (state.aliases[q]) return state.aliases[q];
+      const kmMatch = q.match(/(\d+)\s*(км|километр)?$/);
+      const stations = [...new Set(allTrains().flatMap(t => t.stops.map(s => s.station)))];
+      const exact = stations.find(s => s.toLowerCase() === q);
+      if (exact) return exact;
+      if (kmMatch) {
+        const kmHit = stations.find(s => s.toLowerCase().includes(kmMatch[1]));
+        if (kmHit) return kmHit;
+      }
+      return stations.find(s => s.toLowerCase().includes(q)) || raw.trim();
+    }
+
+    function resolveStationHint(inputId, hintId) {
+      const raw = document.getElementById(inputId).value;
+      const resolved = resolveStation(raw);
+      const el = document.getElementById(hintId);
+      if (!raw.trim()) { el.textContent = ""; return; }
+      el.textContent = resolved && resolved !== raw.trim() ? resolved : "";
+    }
+
+    function computeFare(train, oIdx, dIdx, isPk) {
+      const stops = train.stops;
+      const oSt = stops[oIdx]?.station, dSt = stops[dIdx]?.station;
+      const fares = train.segment_fares || [];
+      const exact = fares.find(f => f.from === oSt && f.to === dSt);
+      const base = exact ? Number(exact.base_price) : (fares[0] ? Number(fares[0].base_price) : (train.unseated ? 9.45 : 88.37));
+      const ratio = Math.max(0.35, (dIdx - oIdx) / Math.max(1, stops.length - 1));
+      let rawPrice = exact ? base : round2(base * ratio);
+      if (!isRexTrain(train) && Number.isInteger(rawPrice)) {
+        rawPrice = round2(rawPrice + 0.37);
+      }
+      return isPk ? round2(rawPrice * 1.2) : round2(rawPrice);
+    }
+
+    function isSeatBusy(trainNum, dateIso, carNo, seatNo, oIdx, dIdx) {
+      return state.tickets.some(tk =>
+        tk.seat_number != null &&
+        tk.train_number === trainNum &&
+        tk.departure_date === dateIso &&
+        tk.car_number === carNo &&
+        tk.seat_number === seatNo &&
+        Math.max(oIdx, tk.origin_index) < Math.min(dIdx, tk.dest_index)
+      );
+    }
+
+    function runSearch() {
+      const fromName = resolveStation(document.getElementById("fromInput").value);
+      const toName = resolveStation(document.getElementById("toInput").value);
+      const date = document.getElementById("dateInput").value || new Date().toISOString().slice(0, 10);
+      state.search = { fromName, toName, date };
+      renderDaysBar();
+      renderResults();
+      showView("results");
+    }
+
+    function renderDaysBar() {
+      const bar = document.getElementById("daysBar");
+      const base = new Date(state.search.date + "T00:00:00");
+      bar.innerHTML = "";
+      for (let offset = -1; offset <= 3; offset++) {
+        const d = new Date(base);
+        d.setDate(base.getDate() + offset);
+        const iso = d.toISOString().slice(0, 10);
+        const btn = document.createElement("button");
+        btn.className = "day-pill" + (iso === state.search.date ? " active" : "");
+        btn.textContent = d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", weekday: "short" });
+        btn.onclick = () => { state.search.date = iso; document.getElementById("dateInput").value = iso; renderDaysBar(); renderResults(); };
+        bar.appendChild(btn);
+      }
+    }
+
+    function renderResults() {
+      const list = document.getElementById("trainsList");
+      const { fromName, toName, date } = state.search;
+      const matches = allTrains().filter(t => {
+        const names = t.stops.map(s => s.station.toLowerCase());
+        const iFrom = fromName ? names.findIndex(n => n.includes(fromName.toLowerCase())) : 0;
+        const iTo = toName ? names.findIndex(n => n.includes(toName.toLowerCase())) : t.stops.length - 1;
+        return iFrom !== -1 && iTo !== -1 && iFrom < iTo;
+      });
+      if (!matches.length) {
+        list.innerHTML = `<div class="card">Ничего не найдено</div>`;
+        return;
+      }
+      list.innerHTML = matches.map(t => {
+        const names = t.stops.map(s => s.station.toLowerCase());
+        const oIdx = fromName ? Math.max(0, names.findIndex(n => n.includes(fromName.toLowerCase()))) : 0;
+        const dIdx = toName ? names.findIndex(n => n.includes(toName.toLowerCase())) : t.stops.length - 1;
+        const dep = t.stops[oIdx].departure || t.stops[oIdx].arrival || "--:--";
+        const arr = t.stops[dIdx].arrival || t.stops[dIdx].departure || "--:--";
+        const basePrice = computeFare(t, oIdx, dIdx, false);
+        const pkPrice = computeFare(t, oIdx, dIdx, true);
+        const fareHtml = t.unseated
+          ? `<div class="fare-row">
+               <span>Без места</span>
+               <button class="price-link" onclick="startUnseated('${t.number}',${oIdx},${dIdx},'${date}',${basePrice})">от ${fmtByn(basePrice)} ›</button>
+             </div>`
+          : `<div class="fare-row">
+               <span>Купейный</span>
+               <button class="price-link" onclick="openSeatmap('${t.number}',${oIdx},${dIdx},'${date}',false)">от ${fmtByn(basePrice)} ›</button>
+             </div>
+             <div class="fare-row">
+               <span>ПК+</span>
+               <button class="price-link" onclick="openSeatmap('${t.number}',${oIdx},${dIdx},'${date}',true)">от ${fmtByn(pkPrice)} ›</button>
+             </div>`;
+        return `<div class="train-card">
+          <div class="train-top">
+            <div><span class="times">${dep} → ${arr}</span> &nbsp; <strong>№${t.number} ${t.name}</strong></div>
+            <div class="sub">${t.category}</div>
+          </div>
+          <div class="sub" style="margin-top:4px;">${t.stops[oIdx].station} — ${t.stops[dIdx].station}</div>
+          ${fareHtml}
+        </div>`;
+      }).join("");
+    }
+
+    function openSeatmap(trainNum, oIdx, dIdx, dateIso, preferPk) {
+      const train = allTrains().find(t => t.number === trainNum);
+      if (!train) return;
+      const consist = train.consist?.length ? train.consist : makeConsist(21, PK_DEFAULT);
+      const firstIdx = Math.max(0, consist.findIndex(c => (c.car_type === "ПК+") === preferPk));
+      state.draft = {
+        train, oIdx, dIdx, dateIso, unseated: false,
+        carIdx: firstIdx, selectedSeats: [], isPk: consist[firstIdx].car_type === "ПК+"
+      };
+      renderSeatmap();
+      showView("seatmap");
+    }
+
+    function renderSeatmap() {
+      const d = state.draft;
+      const consist = d.train.consist;
+      document.getElementById("seatmapTitle").textContent = `№${d.train.number} ${d.train.name}`;
+      document.getElementById("seatmapSub").textContent = `${d.train.stops[d.oIdx].station} → ${d.train.stops[d.dIdx].station} | ${d.dateIso}`;
+      const carsGrid = document.getElementById("carsGrid");
+      carsGrid.innerHTML = "";
+      consist.forEach((c, idx) => {
+        const isPk = c.car_type === "ПК+";
+        const price = computeFare(d.train, d.oIdx, d.dIdx, isPk);
+        const btn = document.createElement("button");
+        btn.className = "car-chip" + (idx === d.carIdx ? " active" : "");
+        btn.innerHTML = `<div class="tag">${isPk ? "ПК+" : "Купейный"}</div><div><strong>№${c.car_number}</strong></div><div class="sub">${fmtByn(price)}</div>`;
+        btn.onclick = () => { d.carIdx = idx; d.selectedSeats = []; renderSeatmap(); };
+        carsGrid.appendChild(btn);
+      });
+
+      const car = consist[d.carIdx];
+      const isPk = car.car_type === "ПК+";
+      const unitPrice = computeFare(d.train, d.oIdx, d.dIdx, isPk);
+      document.getElementById("carInfo").textContent = `Вагон №${car.car_number} (${car.car_label}) — ${fmtByn(unitPrice)}`;
+
+      const coupeGrid = document.getElementById("coupeGrid");
+      coupeGrid.innerHTML = "";
+      for (let coupe = 0; coupe < 9; coupe++) {
+        const box = document.createElement("div");
+        box.className = "coupe";
+        const seats = [coupe * 4 + 1, coupe * 4 + 2, coupe * 4 + 3, coupe * 4 + 4];
+        seats.forEach(s => {
+          const busy = isSeatBusy(d.train.number, d.dateIso, car.car_number, s, d.oIdx, d.dIdx);
+          const sel = d.selectedSeats.includes(s);
+          const b = document.createElement("button");
+          b.className = "seat" + (busy ? " busy" : "") + (sel ? " selected" : "");
+          b.textContent = s;
+          b.disabled = busy;
+          b.onclick = () => {
+            if (sel) d.selectedSeats = d.selectedSeats.filter(x => x !== s);
+            else d.selectedSeats.push(s);
+            renderSeatmap();
+          };
+          box.appendChild(b);
+        });
+        coupeGrid.appendChild(box);
+      }
+      const total = round2(d.selectedSeats.length * unitPrice);
+      document.getElementById("selectedSummary").textContent = d.selectedSeats.length
+        ? `Места: ${d.selectedSeats.join(", ")} — ${fmtByn(total)}`
+        : "";
+    }
+
+    function startUnseated(trainNum, oIdx, dIdx, dateIso, price) {
+      const train = allTrains().find(t => t.number === trainNum);
+      state.draft = { train, oIdx, dIdx, dateIso, unseated: true, price: round2(price) };
+      preparePassengerForm();
+      showView("passenger");
+    }
+
+    function goToPassenger() {
+      const d = state.draft;
+      if (!d.selectedSeats?.length) return;
+      const car = d.train.consist[d.carIdx];
+      d.carNumber = car.car_number;
+      d.carLabel = car.car_label;
+      d.price = round2(d.selectedSeats.length * computeFare(d.train, d.oIdx, d.dIdx, car.car_type === "ПК+"));
+      preparePassengerForm();
+      showView("passenger");
+    }
+
+    function preparePassengerForm() {
+      const d = state.draft;
+      const routeText = `${d.train.stops[d.oIdx].station} → ${d.train.stops[d.dIdx].station}`;
+      document.getElementById("passengerSummary").textContent = d.unseated
+        ? `№${d.train.number} ${d.train.name} | ${routeText} | ${d.dateIso} | ${fmtByn(d.price)}`
+        : `№${d.train.number} ${d.train.name} | ${routeText} | ${d.dateIso} | Ваг. №${d.carNumber} (${d.carLabel}), места ${d.selectedSeats.join(", ")} | ${fmtByn(d.price)}`;
+      const sel = document.getElementById("docTypeSelect");
+      if (d.unseated) {
+        sel.value = "Телефон";
+        document.getElementById("docValueLabel").textContent = "Телефон";
+        document.getElementById("docValueInput").placeholder = "+375 ...";
+      } else {
+        sel.value = "Паспорт";
+        document.getElementById("docValueLabel").textContent = "Номер / код";
+        document.getElementById("docValueInput").placeholder = "MP...";
+      }
+    }
+
+    function scanPassportCode() {
+      const code = PASSPORT_CODES_200[Math.floor(Math.random() * PASSPORT_CODES_200.length)];
+      document.getElementById("docValueInput").value = code;
+    }
+
+    function backFromPassenger() {
+      showView(state.draft.unseated ? "results" : "seatmap");
+    }
+
+    function goToPayment() {
+      const d = state.draft;
+      d.fio = (document.getElementById("fioInput").value || "ПАССАЖИР").trim().toUpperCase();
+      d.docType = document.getElementById("docTypeSelect").value;
+      d.docValue = (document.getElementById("docValueInput").value || "").trim();
+      document.getElementById("paymentInfo").textContent = `${fmtByn(d.price)} — ${d.fio}`;
+      showView("payment");
+    }
+
+    function payTicket() {
+      const d = state.draft;
+      const ticketNumber = String(state.tickets.length + 1).padStart(6, "0");
+      const record = {
+        ticket_number: ticketNumber,
+        train_number: d.train.number,
+        train_name: d.train.name,
+        route: d.train.route,
+        message: d.train.message,
+        origin_station: d.train.stops[d.oIdx].station,
+        destination_station: d.train.stops[d.dIdx].station,
+        origin_index: d.oIdx,
+        dest_index: d.dIdx,
+        departure_date: d.dateIso,
+        departure_time: d.train.stops[d.oIdx].departure || "",
+        arrival_time: d.train.stops[d.dIdx].arrival || "",
+        car_number: d.unseated ? null : d.carNumber,
+        car_label: d.unseated ? "ЭП" : d.carLabel,
+        seat_number: d.unseated ? null : d.selectedSeats[0],
+        seats_list: d.unseated ? [] : d.selectedSeats,
+        seat_line: d.unseated ? "Без места" : `Вагон №${d.carNumber} ${d.carLabel} | Места: ${d.selectedSeats.join(", ")}`,
+        passenger_fio: d.fio,
+        doc_type: d.docType,
+        doc_value: d.docValue,
+        currency: "BYN",
+        price_byn: d.price
+      };
+      state.tickets.push(record);
+      saveLocal();
+      const text = [
+        `БИЛЕТ №${record.ticket_number}`,
+        `ПОЕЗД №${record.train_number} ${record.train_name}`,
+        `${record.origin_station} → ${record.destination_station}`,
+        `${record.departure_date} | ${record.departure_time} – ${record.arrival_time}`,
+        record.seat_line,
+        record.passenger_fio,
+        `${record.doc_type}: ${record.doc_value}`,
+        fmtByn(record.price_byn)
+      ].join("\n");
+      document.getElementById("paidTicketBox").textContent = text;
+      showView("paid");
+    }
+
+    function renderTickets() {
+      const box = document.getElementById("ticketsList");
+      if (!state.tickets.length) { box.textContent = "Пусто"; return; }
+      box.innerHTML = state.tickets.slice().reverse().map(tk =>
+        `<div class="ticket-box" style="margin-bottom:10px;">#${tk.ticket_number} | №${tk.train_number} ${tk.train_name} | ${tk.departure_date} | ${tk.passenger_fio} | ${tk.seat_line} | ${fmtByn(tk.price_byn ?? tk.price_rub ?? 0)}</div>`
+      ).join("");
+    }
+
+    function renderEditor() {
+      const sel = document.getElementById("editorTrainSelect");
+      const trains = allTrains();
+      sel.innerHTML = trains.map((t, i) => `<option value="${i}">№${t.number} ${t.name}</option>`).join("");
+      document.getElementById("aliasesEditor").value = JSON.stringify(state.aliases, null, 2);
+      renderEditorTrain();
+    }
+
+    function renderEditorTrain() {
+      const idx = Number(document.getElementById("editorTrainSelect").value || 0);
+      const t = allTrains()[idx];
+      if (!t) return;
+      const pk = (t.consist || []).filter(c => c.car_type === "ПК+").map(c => c.car_number);
+      document.getElementById("editorPkInput").value = pk.join(", ");
+      const tbody = document.getElementById("faresTableBody");
+      t.segment_fares = t.segment_fares || [];
+      tbody.innerHTML = t.segment_fares.map((f, fi) => `
+        <tr>
+          <td><input value="${f.from}" onchange="updateFareField(${fi},'from',this.value)" style="width:46%;display:inline-block;" /> → <input value="${f.to}" onchange="updateFareField(${fi},'to',this.value)" style="width:46%;display:inline-block;" /></td>
+          <td><input type="number" step="0.01" value="${f.base_price}" onchange="updateFareField(${fi},'base_price',Number(this.value));renderEditorTrain();" /></td>
+          <td><strong>${fmtByn(Number(f.base_price) * 1.2)}</strong></td>
+          <td><button class="btn-danger" onclick="removeFare(${fi})">×</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function generateTrainFares() {
+      const t = allTrains()[Number(document.getElementById("editorTrainSelect").value || 0)];
+      if (!t || !t.stops?.length) return;
+      const allowInt = isRexTrain(t);
+      const fares = [];
+      for (let i = 0; i < t.stops.length - 1; i++) {
+        for (let j = i + 1; j < t.stops.length; j++) {
+          const span = (j - i) / Math.max(1, t.stops.length - 1);
+          const minP = t.unseated ? 4.2 : 28.0 + span * 55.0;
+          const maxP = t.unseated ? 19.8 : 46.0 + span * 85.0;
+          fares.push({
+            from: t.stops[i].station,
+            to: t.stops[j].station,
+            base_price: makeFractionalPrice(minP, maxP, allowInt)
+          });
+        }
+      }
+      t.segment_fares = fares;
+      renderEditorTrain();
+      saveLocal();
+    }
+
+    function updateFareField(fi, k, v) {
+      const t = allTrains()[Number(document.getElementById("editorTrainSelect").value || 0)];
+      t.segment_fares[fi][k] = v;
+    }
+
+    function addFareSegment() {
+      const t = allTrains()[Number(document.getElementById("editorTrainSelect").value || 0)];
+      t.segment_fares = t.segment_fares || [];
+      const st = t.stops;
+      t.segment_fares.push({ from: st[0].station, to: st[st.length - 1].station, base_price: makeFractionalPrice(40, 95, isRexTrain(t)) });
+      renderEditorTrain();
+    }
+
+    function removeFare(fi) {
+      const t = allTrains()[Number(document.getElementById("editorTrainSelect").value || 0)];
+      t.segment_fares.splice(fi, 1);
+      renderEditorTrain();
+    }
+
+    function saveEditorPk() {
+      const t = allTrains()[Number(document.getElementById("editorTrainSelect").value || 0)];
+      if (!t || t.unseated) return;
+      const pk = document.getElementById("editorPkInput").value.split(",").map(x => Number(x.trim())).filter(Boolean);
+      const count = t.consist?.length || 21;
+      t.consist = makeConsist(count, pk);
+    }
+
+    function saveEditorChanges() {
+      saveEditorPk();
+      saveLocal();
+      document.getElementById("syncStatus").innerHTML = `<span class="status-ok">OK</span>`;
+    }
+
+    function saveAliases() {
+      try {
+        state.aliases = JSON.parse(document.getElementById("aliasesEditor").value);
+        saveLocal();
+      } catch {}
+    }
+
+    function downloadJson(filename, data) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function importJsonFile(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) state.tickets = parsed;
+          else if (parsed.sections) state.db = parsed;
+          saveLocal();
+          renderEditor();
+        } catch {}
+      };
+      reader.readAsText(file);
+    }
+
+    async function pullFromGitHub() {
+      const repo = document.getElementById("ghRepo").value.trim();
+      const branch = document.getElementById("ghBranch").value.trim() || "main";
+      const base = `https://raw.githubusercontent.com/${repo}/${branch}/data`;
+      try {
+        const [dbRes, tkRes] = await Promise.all([fetch(`${base}/trains_db.json`), fetch(`${base}/tickets_db.json`)]);
+        if (dbRes.ok) state.db = await dbRes.json();
+        if (tkRes.ok) state.tickets = await tkRes.json();
+        saveLocal();
+        renderEditor();
+        document.getElementById("syncStatus").innerHTML = `<span class="status-ok">OK</span>`;
+      } catch (e) {
+        document.getElementById("syncStatus").innerHTML = `<span class="status-err">${e.message}</span>`;
+      }
+    }
+
+    async function pushFileToGh(repo, branch, token, path, obj) {
+      const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
+      const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+      const getRes = await fetch(`${apiUrl}?ref=${branch}`, { headers });
+      const sha = getRes.ok ? (await getRes.json()).sha : undefined;
+      const jsonText = JSON.stringify(obj, null, 2);
+      const bytes = new TextEncoder().encode(jsonText);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      const content = btoa(binary);
+      const putRes = await fetch(apiUrl, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ message: `sync ${path}`, content, branch, ...(sha ? { sha } : {}) })
+      });
+      if (!putRes.ok) throw new Error(`${path}: ${putRes.status}`);
+    }
+
+    async function pushToGitHub() {
+      const repo = document.getElementById("ghRepo").value.trim();
+      const branch = document.getElementById("ghBranch").value.trim() || "main";
+      const token = document.getElementById("ghToken").value.trim();
+      if (!token) return;
+      try {
+        await pushFileToGh(repo, branch, token, "data/trains_db.json", state.db);
+        await pushFileToGh(repo, branch, token, "data/tickets_db.json", state.tickets);
+        document.getElementById("syncStatus").innerHTML = `<span class="status-ok">OK</span>`;
+      } catch (e) {
+        document.getElementById("syncStatus").innerHTML = `<span class="status-err">${e.message}</span>`;
+      }
+    }
+
+    document.getElementById("dateInput").value = state.search.date;
+    document.getElementById("ticketCount").textContent = state.tickets.length;
+    refreshStationsList();
+    pullFromGitHub();
+  </script>
+</body>
+</html>
