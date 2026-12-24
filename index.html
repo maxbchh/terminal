@@ -251,24 +251,12 @@
       <h2 style="margin:0 0 10px;">Редактор</h2>
 
       <div class="card" style="background:#f8fafc;">
-        <h3 style="margin:0 0 8px;">GitHub</h3>
-        <div class="grid-2">
-          <div>
-            <label>Репозиторий</label>
-            <input id="ghRepo" value="maxbchh/terminal" />
-          </div>
-          <div>
-            <label>Ветка</label>
-            <input id="ghBranch" value="main" />
-          </div>
-          <div>
-            <label>Токен</label>
-            <input id="ghToken" type="password" />
-          </div>
-        </div>
+        <h3 style="margin:0 0 8px;">Общая база Terminal</h3>
+        <p class="hint">Сайт и программа на компьютере используют одни данные Supabase. Ключ администратора нужен только для изменения поездов и составов; он не сохраняется в браузере.</p>
+        <label>Ключ администратора Terminal</label>
+        <input id="terminalAdminKey" type="password" autocomplete="off" placeholder="Вставь свой ключ администратора" />
         <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-primary" onclick="pullFromGitHub()">Загрузить</button>
-          <button class="btn-success" onclick="pushToGitHub()">Сохранить в GitHub</button>
+          <button class="btn-primary" onclick="loadCloud()">Обновить из общей базы</button>
           <button class="btn-ghost" onclick="downloadJson('trains_db.json', state.db)">Экспорт trains_db.json</button>
           <button class="btn-ghost" onclick="downloadJson('tickets_db.json', state.tickets)">Экспорт tickets_db.json</button>
           <label class="btn-ghost" style="padding:10px 14px; border-radius:10px; cursor:pointer; margin:0;">
@@ -289,6 +277,13 @@
             <label>Вагоны ПК+</label>
             <input id="editorPkInput" onchange="saveEditorPk()" />
           </div>
+        </div>
+        <div class="card" style="background:#f8fafc; margin:12px 0;">
+          <h4 style="margin:0 0 8px;">Состав вагонов</h4>
+          <label>Вагоны выбранного поезда (JSON)</label>
+          <textarea id="editorConsistJson" rows="8" spellcheck="false"></textarea>
+          <div class="hint">Можно менять car_type (ПК+, К, ЭП), car_label и seats_count. Номера вагонов будут перенумерованы автоматически.</div>
+          <button class="btn-primary" style="margin-top:8px;" onclick="saveEditorConsist()">Применить состав</button>
         </div>
         <table>
           <thead>
@@ -317,6 +312,8 @@
     const STORAGE_DB = "mjd_terminal_db_v1";
     const STORAGE_TK = "mjd_terminal_tickets_v1";
     const STORAGE_AL = "mjd_terminal_aliases_v1";
+    const TERMINAL_API_URL = "https://yycaxmfljqzfkjukplkz.supabase.co/functions/v1/terminal-api";
+    const TERMINAL_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5Y2F4bWZsanF6ZmtqdWtwbGt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTM1MDEsImV4cCI6MjEwOTM2OTUwMX0.S9y6--cPU-c0uSxNHWdO6ede8uXm65iRhCyWYIKio6Y";
 
     const DEFAULT_ALIASES = {
       "192": "о.п. 192 км",
@@ -523,14 +520,16 @@
     }
 
     function isSeatBusy(trainNum, dateIso, carNo, seatNo, oIdx, dIdx) {
-      return state.tickets.some(tk =>
-        tk.seat_number != null &&
-        tk.train_number === trainNum &&
-        tk.departure_date === dateIso &&
-        tk.car_number === carNo &&
-        tk.seat_number === seatNo &&
-        Math.max(oIdx, tk.origin_index) < Math.min(dIdx, tk.dest_index)
-      );
+      return state.tickets.some(tk => {
+        const seats = Array.isArray(tk.seats_list) && tk.seats_list.length
+          ? tk.seats_list.map(Number)
+          : [Number(tk.seat_number)];
+        return tk.train_number === trainNum &&
+          tk.departure_date === dateIso &&
+          Number(tk.car_number) === Number(carNo) &&
+          seats.includes(Number(seatNo)) &&
+          Math.max(oIdx, Number(tk.origin_index || 0)) < Math.min(dIdx, Number(tk.dest_index || 999));
+      });
     }
 
     function runSearch() {
@@ -721,11 +720,11 @@
       showView("payment");
     }
 
-    function payTicket() {
+    async function payTicket() {
       const d = state.draft;
-      const ticketNumber = String(state.tickets.length + 1).padStart(6, "0");
       const record = {
-        ticket_number: ticketNumber,
+        ticket_number: "",
+        source: "site",
         train_number: d.train.number,
         train_name: d.train.name,
         route: d.train.route,
@@ -740,7 +739,7 @@
         car_number: d.unseated ? null : d.carNumber,
         car_label: d.unseated ? "ЭП" : d.carLabel,
         seat_number: d.unseated ? null : d.selectedSeats[0],
-        seats_list: d.unseated ? [] : d.selectedSeats,
+        seats_list: d.unseated ? [] : d.selectedSeats.slice(),
         seat_line: d.unseated ? "Без места" : `Вагон №${d.carNumber} ${d.carLabel} | Места: ${d.selectedSeats.join(", ")}`,
         passenger_fio: d.fio,
         doc_type: d.docType,
@@ -748,27 +747,33 @@
         currency: "BYN",
         price_byn: d.price
       };
-      state.tickets.push(record);
-      saveLocal();
-      const text = [
-        `БИЛЕТ №${record.ticket_number}`,
-        `ПОЕЗД №${record.train_number} ${record.train_name}`,
-        `${record.origin_station} → ${record.destination_station}`,
-        `${record.departure_date} | ${record.departure_time} – ${record.arrival_time}`,
-        record.seat_line,
-        record.passenger_fio,
-        `${record.doc_type}: ${record.doc_value}`,
-        fmtByn(record.price_byn)
-      ].join("\n");
-      document.getElementById("paidTicketBox").textContent = text;
-      showView("paid");
+      try {
+        const result = await cloudRequest("issue_ticket", { record });
+        Object.assign(record, result.ticket || {});
+        state.tickets.push(record);
+        saveLocal();
+        const receipt = [
+          `БИЛЕТ №${record.ticket_number}`,
+          `ПОЕЗД №${record.train_number} ${record.train_name}`,
+          `${record.origin_station} → ${record.destination_station}`,
+          `${record.departure_date} | ${record.departure_time} – ${record.arrival_time}`,
+          record.seat_line,
+          record.passenger_fio,
+          `${record.doc_type}: ${record.doc_value}`,
+          fmtByn(record.price_byn)
+        ].join("\n");
+        document.getElementById("paidTicketBox").textContent = receipt;
+        showView("paid");
+      } catch (e) {
+        alert("Не удалось оформить билет в общей базе: " + e.message);
+      }
     }
 
     function renderTickets() {
       const box = document.getElementById("ticketsList");
       if (!state.tickets.length) { box.textContent = "Пусто"; return; }
       box.innerHTML = state.tickets.slice().reverse().map(tk =>
-        `<div class="ticket-box" style="margin-bottom:10px;">#${tk.ticket_number} | №${tk.train_number} ${tk.train_name} | ${tk.departure_date} | ${tk.passenger_fio} | ${tk.seat_line} | ${fmtByn(tk.price_byn ?? tk.price_rub ?? 0)}</div>`
+        `<div class="ticket-box" style="margin-bottom:10px;">#${escapeHtml(tk.ticket_number)} | №${escapeHtml(tk.train_number)} ${escapeHtml(tk.train_name || "")} | ${escapeHtml(tk.departure_date)} | ${escapeHtml(tk.seat_line || "")} | ${fmtByn(tk.price_byn ?? tk.price_rub ?? 0)}</div>`
       ).join("");
     }
 
@@ -786,6 +791,7 @@
       if (!t) return;
       const pk = (t.consist || []).filter(c => c.car_type === "ПК+").map(c => c.car_number);
       document.getElementById("editorPkInput").value = pk.join(", ");
+      document.getElementById("editorConsistJson").value = JSON.stringify(t.consist || [], null, 2);
       const tbody = document.getElementById("faresTableBody");
       t.segment_fares = t.segment_fares || [];
       tbody.innerHTML = t.segment_fares.map((f, fi) => `
@@ -845,12 +851,49 @@
       const pk = document.getElementById("editorPkInput").value.split(",").map(x => Number(x.trim())).filter(Boolean);
       const count = t.consist?.length || 21;
       t.consist = makeConsist(count, pk);
+      document.getElementById("editorConsistJson").value = JSON.stringify(t.consist, null, 2);
     }
 
-    function saveEditorChanges() {
-      saveEditorPk();
-      saveLocal();
-      document.getElementById("syncStatus").innerHTML = `<span class="status-ok">OK</span>`;
+    function saveEditorConsist() {
+      const t = allTrains()[Number(document.getElementById("editorTrainSelect").value || 0)];
+      if (!t) return;
+      try {
+        const rows = JSON.parse(document.getElementById("editorConsistJson").value);
+        if (!Array.isArray(rows) || rows.length > 30) throw new Error("Нужен массив вагонов (не более 30)");
+        t.consist = rows.map((car, index) => {
+          const type = String(car.car_type || "К").toUpperCase();
+          if (!["ПК+", "К", "ЭП"].includes(type)) throw new Error("Тип вагона должен быть ПК+, К или ЭП");
+          const seats = Number(car.seats_count ?? (type === "ЭП" ? 0 : 36));
+          if (!Number.isInteger(seats) || seats < 0 || seats > 100) throw new Error("Некорректное число мест");
+          return {
+            ...car,
+            car_number: index + 1,
+            car_type: type,
+            car_label: car.car_label || (type === "ПК+" ? "Купейный(ПК+)" : type === "ЭП" ? "Электропоезд" : "Купейный(К)"),
+            seats_count: seats
+          };
+        });
+        document.getElementById("editorPkInput").value = t.consist.filter(c => c.car_type === "ПК+").map(c => c.car_number).join(", ");
+        renderEditorTrain();
+        document.getElementById("syncStatus").textContent = "Состав применён. Нажми «Сохранить» для записи в общую базу.";
+      } catch (e) {
+        document.getElementById("syncStatus").innerHTML = `<span class="status-err">${escapeHtml(e.message)}</span>`;
+      }
+    }
+
+    async function saveEditorChanges() {
+      const adminKey = document.getElementById("terminalAdminKey").value.trim();
+      if (!adminKey) {
+        document.getElementById("syncStatus").innerHTML = `<span class="status-err">Введи ключ администратора Terminal.</span>`;
+        return;
+      }
+      try {
+        await cloudRequest("save_catalog", { db: state.db }, adminKey);
+        saveLocal();
+        document.getElementById("syncStatus").innerHTML = `<span class="status-ok">Сохранено в общей базе Supabase.</span>`;
+      } catch (e) {
+        document.getElementById("syncStatus").innerHTML = `<span class="status-err">${escapeHtml(e.message)}</span>`;
+      }
     }
 
     function saveAliases() {
@@ -884,58 +927,47 @@
       reader.readAsText(file);
     }
 
-    async function pullFromGitHub() {
-      const repo = document.getElementById("ghRepo").value.trim();
-      const branch = document.getElementById("ghBranch").value.trim() || "main";
-      const base = `https://raw.githubusercontent.com/${repo}/${branch}/data`;
-      try {
-        const [dbRes, tkRes] = await Promise.all([fetch(`${base}/trains_db.json`), fetch(`${base}/tickets_db.json`)]);
-        if (dbRes.ok) state.db = await dbRes.json();
-        if (tkRes.ok) state.tickets = await tkRes.json();
-        saveLocal();
-        renderEditor();
-        document.getElementById("syncStatus").innerHTML = `<span class="status-ok">OK</span>`;
-      } catch (e) {
-        document.getElementById("syncStatus").innerHTML = `<span class="status-err">${e.message}</span>`;
-      }
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[ch]);
     }
 
-    async function pushFileToGh(repo, branch, token, path, obj) {
-      const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
-      const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-      const getRes = await fetch(`${apiUrl}?ref=${branch}`, { headers });
-      const sha = getRes.ok ? (await getRes.json()).sha : undefined;
-      const jsonText = JSON.stringify(obj, null, 2);
-      const bytes = new TextEncoder().encode(jsonText);
-      let binary = "";
-      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-      const content = btoa(binary);
-      const putRes = await fetch(apiUrl, {
-        method: "PUT",
+    async function cloudRequest(action, data = null, adminKey = "") {
+      const headers = {
+        "apikey": TERMINAL_ANON_KEY,
+        "Authorization": `Bearer ${TERMINAL_ANON_KEY}`
+      };
+      if (data !== null) headers["Content-Type"] = "application/json";
+      if (adminKey) headers["x-terminal-admin"] = adminKey;
+      const response = await fetch(`${TERMINAL_API_URL}?action=${encodeURIComponent(action)}`, {
+        method: data === null ? "GET" : "POST",
         headers,
-        body: JSON.stringify({ message: `sync ${path}`, content, branch, ...(sha ? { sha } : {}) })
+        body: data === null ? undefined : JSON.stringify({ action, ...data })
       });
-      if (!putRes.ok) throw new Error(`${path}: ${putRes.status}`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+      return result;
     }
 
-    async function pushToGitHub() {
-      const repo = document.getElementById("ghRepo").value.trim();
-      const branch = document.getElementById("ghBranch").value.trim() || "main";
-      const token = document.getElementById("ghToken").value.trim();
-      if (!token) return;
+    async function loadCloud() {
+      const status = document.getElementById("syncStatus");
       try {
-        await pushFileToGh(repo, branch, token, "data/trains_db.json", state.db);
-        await pushFileToGh(repo, branch, token, "data/tickets_db.json", state.tickets);
-        document.getElementById("syncStatus").innerHTML = `<span class="status-ok">OK</span>`;
+        const result = await cloudRequest("bootstrap");
+        if (!result.db?.sections) throw new Error("Сервер вернул некорректную базу");
+        state.db = result.db;
+        state.tickets = result.tickets || [];
+        saveLocal();
+        if (status) status.innerHTML = `<span class="status-ok">Общая база подключена. Поездов: ${allTrains().length}</span>`;
       } catch (e) {
-        document.getElementById("syncStatus").innerHTML = `<span class="status-err">${e.message}</span>`;
+        if (status) status.innerHTML = `<span class="status-err">Общая база пока недоступна: ${escapeHtml(e.message)}</span>`;
       }
     }
 
     document.getElementById("dateInput").value = state.search.date;
     document.getElementById("ticketCount").textContent = state.tickets.length;
     refreshStationsList();
-    pullFromGitHub();
+    loadCloud();
   </script>
 </body>
 </html>
