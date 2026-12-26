@@ -681,14 +681,22 @@
       }).join("");
     }
 
-    function openSeatmap(trainNum, oIdx, dIdx, dateIso, preferPk) {
+    async function openSeatmap(trainNum, oIdx, dIdx, dateIso, preferPk) {
+      // Всегда обновляем список проданных мест перед показом схемы.
+      await loadCloud();
       const train = allTrains().find(t => t.number === trainNum);
       if (!train) return;
       const consist = train.consist?.length ? train.consist : makeConsist(21, PK_DEFAULT);
-      const firstIdx = Math.max(0, consist.findIndex(c => (c.car_type === "ПК+") === preferPk));
+      const firstIdx = preferPk
+        ? consist.findIndex(c => c.car_type === "ПК+")
+        : Math.max(0, consist.findIndex(c => c.car_type !== "ПК+"));
+      if (firstIdx < 0) {
+        alert("В этом поезде нет вагонов повышенной комфортности ПК+.");
+        return;
+      }
       state.draft = {
         train, oIdx, dIdx, dateIso, unseated: false,
-        carIdx: firstIdx, selectedSeats: [], isPk: consist[firstIdx].car_type === "ПК+"
+        pkOnly: !!preferPk, carIdx: firstIdx, selectedSeats: [], isPk: consist[firstIdx].car_type === "ПК+"
       };
       renderSeatmap();
       showView("seatmap");
@@ -701,7 +709,9 @@
       document.getElementById("seatmapSub").textContent = `${d.train.stops[d.oIdx].station} → ${d.train.stops[d.dIdx].station} | ${d.dateIso}`;
       const carsGrid = document.getElementById("carsGrid");
       carsGrid.innerHTML = "";
-      consist.forEach((c, idx) => {
+      const visibleCars = d.pkOnly ? consist.filter(c => c.car_type === "ПК+") : consist;
+      visibleCars.forEach(c => {
+        const idx = consist.indexOf(c);
         const isPk = c.car_type === "ПК+";
         const price = computeFare(d.train, d.oIdx, d.dIdx, isPk);
         const btn = document.createElement("button");
@@ -710,6 +720,10 @@
         btn.onclick = () => { d.carIdx = idx; d.selectedSeats = []; renderSeatmap(); };
         carsGrid.appendChild(btn);
       });
+      if (!visibleCars.length) {
+        carsGrid.textContent = d.pkOnly ? "Вагоны ПК+ в составе не найдены." : "Вагоны не найдены.";
+        return;
+      }
 
       const car = consist[d.carIdx];
       const isPk = car.car_type === "ПК+";
@@ -724,11 +738,13 @@
         const seats = [coupe * 4 + 1, coupe * 4 + 2, coupe * 4 + 3, coupe * 4 + 4];
         seats.forEach(s => {
           const busy = isSeatBusy(d.train.number, d.dateIso, car.car_number, s, d.oIdx, d.dIdx);
-          const sel = d.selectedSeats.includes(s);
+          const sel = d.selectedSeats.includes(s) && !busy;
           const b = document.createElement("button");
           b.className = "seat" + (busy ? " busy" : "") + (sel ? " selected" : "");
           b.textContent = s;
           b.disabled = busy;
+          b.title = busy ? "Место уже продано — купить нельзя" : "Свободное место";
+          b.setAttribute("aria-label", busy ? "Место " + s + ", продано, недоступно" : "Место " + s + ", свободно");
           b.onclick = () => {
             if (sel) d.selectedSeats = d.selectedSeats.filter(x => x !== s);
             else d.selectedSeats.push(s);
@@ -738,6 +754,8 @@
         });
         coupeGrid.appendChild(box);
       }
+      // Убираем из выбора места, которые успели продать через терминал.
+      d.selectedSeats = d.selectedSeats.filter(seat => !isSeatBusy(d.train.number, d.dateIso, car.car_number, seat, d.oIdx, d.dIdx));
       const total = round2(d.selectedSeats.length * unitPrice);
       document.getElementById("selectedSummary").textContent = d.selectedSeats.length
         ? `Места: ${d.selectedSeats.join(", ")} — ${fmtByn(total)}`
@@ -1284,6 +1302,14 @@
     document.getElementById("ticketCount").textContent = state.tickets.length;
     refreshStationsList();
     loadCloud();
+
+    // Подхватываем продажи из командного терминала, даже если схема мест уже открыта.
+    setInterval(async () => {
+      const seatmap = document.getElementById("view-seatmap");
+      if (!seatmap || seatmap.classList.contains("hidden") || !state.draft || state.draft.unseated) return;
+      await loadCloud();
+      if (!seatmap.classList.contains("hidden") && state.draft) renderSeatmap();
+    }, 12000);
   </script>
 </body>
 </html>
