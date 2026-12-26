@@ -141,6 +141,99 @@
     .cond-passenger{border:1px solid var(--border);border-radius:12px;padding:10px;margin:8px 0;background:#fff}
     .cond-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
     @media(max-width:760px){.cond-layout{grid-template-columns:1fr}}
+  
+    /* Строгий интерфейс приложения: без декоративного веб-оформления */
+    :root {
+      --blue:#174a78; --blue-dark:#123653; --bg:#edf1f5; --card:#fff;
+      --text:#172536; --muted:#657487; --border:#d5dde6;
+      --green:#23784b; --red:#b83a3a; --amber:#94620c;
+    }
+    body { background:#edf1f5; color:var(--text); font-size:14px; letter-spacing:0; }
+    header {
+      min-height:58px; padding:9px max(16px, calc((100vw - 1180px)/2));
+      background:#173d5c; box-shadow:0 1px 3px rgba(12,30,48,.18);
+      border-bottom:1px solid #102f49; gap:14px;
+    }
+    .brand { gap:9px; font-size:16px; letter-spacing:.1px; }
+    .brand-badge { border-radius:4px; padding:5px 7px; color:#173d5c; font-size:11px; }
+    .hdr-actions { gap:5px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+    .hdr-actions::-webkit-scrollbar { display:none; }
+    button {
+      border-radius:6px; padding:9px 12px; font-size:13px;
+      box-shadow:none; transition:background .12s ease,border-color .12s ease;
+    }
+    button:active { transform:none; }
+    button:disabled { opacity:.48; cursor:not-allowed; }
+    .btn-primary { background:#1c5d91; }
+    .btn-primary:hover { background:#174b76; }
+    .btn-secondary { background:#244f70; color:#fff; border:1px solid #54718a; }
+    .btn-ghost { background:#e8edf2; color:#24384b; border:1px solid #d3dce5; }
+    .btn-success { background:#28764e; }
+    .btn-danger { background:#b83a3a; }
+    .container { max-width:1180px; margin:18px auto; padding:0 18px 36px; }
+    .card {
+      border:1px solid #d4dce5; border-radius:8px; padding:18px;
+      margin-bottom:12px; box-shadow:0 1px 2px rgba(19,39,59,.035);
+    }
+    h2 { font-size:19px; font-weight:700; letter-spacing:-.2px; }
+    h3 { font-size:15px; font-weight:700; }
+    label { font-size:12px; color:#536579; font-weight:650; }
+    input,select,textarea {
+      border-radius:6px; border:1px solid #cbd5df; padding:11px 12px;
+      font-size:14px; min-height:40px; box-shadow:none;
+    }
+    input:focus,select:focus,textarea:focus {
+      outline:2px solid rgba(28,93,145,.16); border-color:#3979a9;
+    }
+    .grid-2 { gap:14px; }
+    .days-bar { gap:5px; padding:3px 0 9px; }
+    .day-pill { border-radius:6px; padding:8px 13px; font-weight:600; }
+    .day-pill.active { background:#1c5d91; border-color:#1c5d91; }
+    .results-tools {
+      background:#fff; border:1px solid var(--border); border-radius:7px;
+      padding:10px 12px; margin:0 0 10px;
+    }
+    .results-tools label { font-size:13px; color:#34495e; }
+    .results-tools select { min-width:210px; }
+    .train-card {
+      border:1px solid #d2dbe4; border-radius:8px; padding:15px 16px;
+      margin-bottom:9px; box-shadow:0 1px 2px rgba(20,40,60,.03);
+    }
+    .train-top { align-items:center; }
+    .times { font-size:23px; font-weight:750; letter-spacing:-.5px; }
+    .sub { color:#657487; font-size:12px; }
+    .fare-row { border-top:1px solid #e1e6ec; padding:10px 0 0; margin-top:11px; }
+    .price-link { border-radius:6px; background:#edf4fa; color:#174f7d; border:1px solid #cbdbe9; }
+    .cars-grid { gap:6px; }
+    .car-chip { border-radius:6px; border-color:#d0d9e2; }
+    .car-chip.active { border-color:#1c5d91; background:#edf4fa; box-shadow:inset 0 0 0 1px #1c5d91; }
+    .coach { border:1px solid #cbd5df; border-radius:8px; background:#f3f6f9; }
+    .coupe { border-radius:6px; }
+    .seat { border-radius:4px; }
+    .ticket-box { border:1px dashed #7e9ab3; border-radius:6px; }
+    .cond-passenger { border-radius:6px; }
+    .hidden { display:none !important; }
+    @media(max-width:700px) {
+      header { position:sticky; padding:8px 10px; align-items:flex-start; flex-direction:column; gap:7px; }
+      .brand { font-size:15px; }
+      .hdr-actions { width:100%; padding-bottom:1px; }
+      .hdr-actions button { flex:0 0 auto; padding:8px 10px; font-size:12px; }
+      .container { margin:10px auto; padding:0 10px 24px; }
+      .card { padding:14px; border-radius:7px; margin-bottom:9px; }
+      h2 { font-size:18px; }
+      .grid-2 { grid-template-columns:1fr; gap:10px; }
+      .times { font-size:21px; }
+      .train-card { padding:13px; }
+      .results-tools { align-items:stretch; }
+      .results-tools select { width:100%; }
+      .days-bar { margin-right:-2px; }
+      .coupe-grid { grid-template-columns:repeat(9,minmax(58px,1fr)); }
+    }
+    @media(min-width:900px) {
+      #view-search { max-width:900px; }
+      #view-results { max-width:1080px; }
+    }
+
   </style>
 </head>
 <body>
