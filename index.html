@@ -1096,7 +1096,7 @@
         state.conductorManualSeats = savedProgress.manualSeats && typeof savedProgress.manualSeats === "object" ? savedProgress.manualSeats : {};
         Object.keys(state.conductorManualSeats).forEach(seat => {
           const rec = state.conductorManualSeats[seat];
-          if (!rec || Number(rec.destIndex) <= state.conductorIndex || Number(rec.destIndex) >= (train.stops || []).length || Number(seat) < 1 || Number(seat) > Number(car.seats_count || 0)) delete state.conductorManualSeats[seat];
+          if (!rec || Number(rec.destIndex) < state.conductorIndex || (Number(rec.destIndex) === state.conductorIndex && state.conductorIsArrived) || Number(rec.destIndex) >= (train.stops || []).length || Number(seat) < 1 || Number(seat) > Number(car.seats_count || 0)) delete state.conductorManualSeats[seat];
         });
         state.conductorNotified = false;
         saveConductorProgress();
@@ -1160,8 +1160,9 @@
         const list = bySeat.get(n) || [];
         if (manualMode) {
           const record = manualSeats[n];
-          const occupied = !!record && Number(record.destIndex) > currentIndex;
-          const exitsNext = occupied && Number(record.destIndex) === nextIndex;
+          const exitsHere = !!record && Number(record.destIndex) === currentIndex && !state.conductorIsArrived;
+          const occupied = !!record && (Number(record.destIndex) > currentIndex || exitsHere);
+          const exitsNext = occupied && (Number(record.destIndex) === nextIndex || exitsHere);
           const cls = occupied ? (exitsNext ? "yellow" : "red") : "";
           if (occupied) { if (exitsNext) yellow++; else red++; } else green++;
           const button = document.createElement("button");
@@ -1277,6 +1278,9 @@
 
     function conductorArrived() {
       state.conductorIsArrived = true;
+      Object.keys(state.conductorManualSeats || {}).forEach(seat => {
+        if (Number(state.conductorManualSeats[seat]?.destIndex) <= state.conductorIndex) delete state.conductorManualSeats[seat];
+      });
       saveConductorProgress();
       showConductorCoach();
       document.getElementById("conductorStatus").textContent = "Прибыл: " + state.conductorTrain.stops[state.conductorIndex].station;
@@ -1290,9 +1294,6 @@
       state.conductorIndex++;
       state.conductorIsArrived = false;
       state.conductorNotified = false;
-      Object.keys(state.conductorManualSeats || {}).forEach(seat => {
-        if (Number(state.conductorManualSeats[seat]?.destIndex) <= state.conductorIndex) delete state.conductorManualSeats[seat];
-      });
       saveConductorProgress();
       showConductorCoach();
     }
