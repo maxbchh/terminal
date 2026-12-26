@@ -381,6 +381,18 @@
         <button class="btn-ghost" onclick="showView('search')">К покупке билетов</button>
       </div>
       <div id="conductorStatus" class="hint" style="margin:10px 0;"></div>
+      <div class="card" id="conductorModeCard" style="margin:12px 0;">
+          <h3 style="margin:0 0 8px;">Режим работы проводника</h3>
+          <div class="cond-actions">
+            <button type="button" class="btn-ghost cond-mode-btn" id="conductorTicketsModeBtn" onclick="setConductorMode('tickets')">С билетами</button>
+            <button type="button" class="btn-ghost cond-mode-btn" id="conductorManualModeBtn" onclick="setConductorMode('manual')">Без билетов</button>
+          </div>
+          <div id="conductorManualControls" class="hidden">
+            <label for="conductorManualDestination">Станция высадки для новых пассажиров</label>
+            <select id="conductorManualDestination" onchange="saveConductorProgress()"></select>
+            <div class="hint">Нажми на свободное место — оно станет занятым. Повторное нажатие освободит его. На станции назначения место освободится автоматически.</div>
+          </div>
+        </div>
       <div id="conductorWork" class="hidden">
         <div class="grid-2">
           <div class="card"><strong id="conductorCoachTitle"></strong></div>
@@ -398,19 +410,7 @@
           </div>
           <div id="conductorStationHint" class="hint" style="margin-top:8px;"></div>
         </div>
-        <div class="card" id="conductorModeCard" style="margin:12px 0;">
-          <h3 style="margin:0 0 8px;">Режим работы проводника</h3>
-          <div class="cond-actions">
-            <button type="button" class="btn-ghost cond-mode-btn" id="conductorTicketsModeBtn" onclick="setConductorMode('tickets')">С билетами</button>
-            <button type="button" class="btn-ghost cond-mode-btn" id="conductorManualModeBtn" onclick="setConductorMode('manual')">Без билетов</button>
-          </div>
-          <div id="conductorManualControls" class="hidden">
-            <label for="conductorManualDestination">Станция высадки для новых пассажиров</label>
-            <select id="conductorManualDestination" onchange="saveConductorProgress()"></select>
-            <div class="hint">Нажми на свободное место — оно станет занятым. Повторное нажатие освободит его. На станции назначения место освободится автоматически.</div>
-          </div>
-        </div>
-        <div class="cond-layout">
+          <div class="cond-layout">
           <div class="card"><h3>Схема мест</h3><div id="conductorSeatMap" class="cond-seats"></div><div id="conductorSeatDetails" class="hint"></div>
             <div id="conductorSeatLegend" class="hint" style="margin-top:10px;">Красный — занято · жёлтый — выходит · зелёный — свободно · жёлто-зелёный — смена пассажира · оранжевый — посадка на следующей станции.</div>
           </div>
@@ -1092,7 +1092,7 @@
         const savedProgress = readConductorProgress();
         state.conductorIndex = Math.max(0, Math.min(Number(savedProgress.index) || 0, Math.max(0, (train.stops || []).length - 1)));
         state.conductorIsArrived = !!savedProgress.isArrived;
-        state.conductorMode = savedProgress.mode === "manual" ? "manual" : "tickets";
+        state.conductorMode = savedProgress.mode === "manual" ? "manual" : (savedProgress.mode === "tickets" ? "tickets" : state.conductorMode);
         state.conductorManualSeats = savedProgress.manualSeats && typeof savedProgress.manualSeats === "object" ? savedProgress.manualSeats : {};
         Object.keys(state.conductorManualSeats).forEach(seat => {
           const rec = state.conductorManualSeats[seat];
