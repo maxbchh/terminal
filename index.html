@@ -138,6 +138,8 @@
     .cond-seat.orange{background:#f39a35;border-color:#d77a19;color:#352000}
     .cond-seat.split{background:linear-gradient(90deg,#f2c94c 0 50%,#22a45b 50% 100%);border-color:#b89a35;color:#252525}
     .cond-seat.selected{outline:3px solid var(--blue)}
+    .cond-mode-btn.mode-active{background:#1c5d91;color:#fff;border-color:#1c5d91}
+    #conductorManualControls{margin-top:10px;padding:12px;background:#f3f6f9;border:1px solid var(--border);border-radius:7px}
     .cond-passenger{border:1px solid var(--border);border-radius:12px;padding:10px;margin:8px 0;background:#fff}
     .cond-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
     @media(max-width:760px){.cond-layout{grid-template-columns:1fr}}
@@ -396,11 +398,23 @@
           </div>
           <div id="conductorStationHint" class="hint" style="margin-top:8px;"></div>
         </div>
+        <div class="card" id="conductorModeCard" style="margin:12px 0;">
+          <h3 style="margin:0 0 8px;">Режим работы проводника</h3>
+          <div class="cond-actions">
+            <button type="button" class="btn-ghost cond-mode-btn" id="conductorTicketsModeBtn" onclick="setConductorMode('tickets')">С билетами</button>
+            <button type="button" class="btn-ghost cond-mode-btn" id="conductorManualModeBtn" onclick="setConductorMode('manual')">Без билетов</button>
+          </div>
+          <div id="conductorManualControls" class="hidden">
+            <label for="conductorManualDestination">Станция высадки для новых пассажиров</label>
+            <select id="conductorManualDestination" onchange="saveConductorProgress()"></select>
+            <div class="hint">Нажми на свободное место — оно станет занятым. Повторное нажатие освободит его. На станции назначения место освободится автоматически.</div>
+          </div>
+        </div>
         <div class="cond-layout">
           <div class="card"><h3>Схема мест</h3><div id="conductorSeatMap" class="cond-seats"></div><div id="conductorSeatDetails" class="hint"></div>
-            <div class="hint" style="margin-top:10px;">Красный — занято · жёлтый — выходит · зелёный — свободно · жёлто-зелёный — смена пассажира · оранжевый — посадка на следующей станции.</div>
+            <div id="conductorSeatLegend" class="hint" style="margin-top:10px;">Красный — занято · жёлтый — выходит · зелёный — свободно · жёлто-зелёный — смена пассажира · оранжевый — посадка на следующей станции.</div>
           </div>
-          <div class="card"><h3>Пассажиры вагона</h3><div id="conductorPassengerList"></div></div>
+          <div class="card"><h3 id="conductorPassengerTitle">Пассажиры вагона</h3><div id="conductorPassengerList"></div></div>
         </div>
       </div>
     </section>
@@ -468,6 +482,7 @@
     const STORAGE_DB = "mjd_terminal_db_v1";
     const STORAGE_TK = "mjd_terminal_tickets_v1";
     const STORAGE_AL = "mjd_terminal_aliases_v1";
+    const STORAGE_COND = "mjd_terminal_conductor_manual_v1";
     const TERMINAL_API_URL = "https://yycaxmfljqzfkjukplkz.supabase.co/functions/v1/terminal-api";
     const TERMINAL_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5Y2F4bWZsanF6ZmtqdWtwbGt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTM1MDEsImV4cCI6MjEwOTM2OTUwMX0.S9y6--cPU-c0uSxNHWdO6ede8uXm65iRhCyWYIKio6Y";
 
@@ -605,7 +620,8 @@
       search: { fromName: "", toName: "", date: new Date().toISOString().slice(0, 10) },
       draft: null,
       conductorTickets: [], conductorTrain: null, conductorCar: null, conductorSelectedTicket: null,
-      conductorIndex: 0, conductorIsArrived: false, conductorNotified: false, conductorTimer: null
+      conductorIndex: 0, conductorIsArrived: false, conductorNotified: false, conductorTimer: null,
+      conductorMode: "tickets", conductorManualSeats: {}
     };
 
     const PASSPORT_CODES_200 = Array.from({ length: 200 }, () => {
@@ -989,6 +1005,65 @@
     }
 
 
+    function conductorProgressKey() {
+      return [state.conductorTrain?.number || "", document.getElementById("conductorDate").value || "", state.conductorCar?.car_number || ""].join("|");
+    }
+
+    function readConductorProgress() {
+      try {
+        const all = JSON.parse(localStorage.getItem(STORAGE_COND) || "{}");
+        return all[conductorProgressKey()] || {};
+      } catch { return {}; }
+    }
+
+    function saveConductorProgress() {
+      if (!state.conductorTrain || !state.conductorCar) return;
+      try {
+        const all = JSON.parse(localStorage.getItem(STORAGE_COND) || "{}");
+        all[conductorProgressKey()] = {
+          mode: state.conductorMode || "tickets",
+          index: state.conductorIndex || 0,
+          isArrived: !!state.conductorIsArrived,
+          manualSeats: state.conductorManualSeats || {}
+        };
+        localStorage.setItem(STORAGE_COND, JSON.stringify(all));
+      } catch (e) {
+        const status = document.getElementById("conductorStatus");
+        if (status) status.textContent = "Не удалось сохранить ручную схему мест в этом браузере: " + e.message;
+      }
+    }
+
+    function renderConductorModeControls() {
+      const ticketsMode = state.conductorMode !== "manual";
+      document.getElementById("conductorTicketsModeBtn").classList.toggle("mode-active", ticketsMode);
+      document.getElementById("conductorManualModeBtn").classList.toggle("mode-active", !ticketsMode);
+      document.getElementById("conductorManualControls").classList.toggle("hidden", ticketsMode);
+      if (ticketsMode) return;
+      const select = document.getElementById("conductorManualDestination");
+      const stops = state.conductorTrain?.stops || [];
+      const previous = Number(select.value);
+      const firstAvailable = Math.min(state.conductorIndex + 1, stops.length - 1);
+      select.innerHTML = "";
+      for (let i = state.conductorIndex + 1; i < stops.length; i++) {
+        const option = document.createElement("option");
+        option.value = String(i);
+        option.textContent = stops[i].station;
+        select.appendChild(option);
+      }
+      if (previous > state.conductorIndex && previous < stops.length) select.value = String(previous);
+      else if (firstAvailable < stops.length) select.value = String(firstAvailable);
+      select.disabled = !select.options.length;
+    }
+
+    function setConductorMode(mode) {
+      state.conductorMode = mode === "manual" ? "manual" : "tickets";
+      saveConductorProgress();
+      showConductorCoach();
+      document.getElementById("conductorStatus").textContent = state.conductorMode === "manual"
+        ? "Включён ручной режим. Посадочные талоны сохранены и не изменены."
+        : "Включён режим по билетам. Ручная схема мест сохранена отдельно.";
+    }
+
     function openConductor() {
       showView("conductor");
       if (!document.getElementById("conductorDate").value) document.getElementById("conductorDate").value = new Date().toISOString().slice(0,10);
@@ -1014,9 +1089,17 @@
         if (!car) throw new Error("Такого вагона нет в составе поезда.");
         state.conductorTrain = train;
         state.conductorCar = car;
-        state.conductorIndex = 0;
-        state.conductorIsArrived = false;
+        const savedProgress = readConductorProgress();
+        state.conductorIndex = Math.max(0, Math.min(Number(savedProgress.index) || 0, Math.max(0, (train.stops || []).length - 1)));
+        state.conductorIsArrived = !!savedProgress.isArrived;
+        state.conductorMode = savedProgress.mode === "manual" ? "manual" : "tickets";
+        state.conductorManualSeats = savedProgress.manualSeats && typeof savedProgress.manualSeats === "object" ? savedProgress.manualSeats : {};
+        Object.keys(state.conductorManualSeats).forEach(seat => {
+          const rec = state.conductorManualSeats[seat];
+          if (!rec || Number(rec.destIndex) <= state.conductorIndex || Number(rec.destIndex) >= (train.stops || []).length || Number(seat) < 1 || Number(seat) > Number(car.seats_count || 0)) delete state.conductorManualSeats[seat];
+        });
         state.conductorNotified = false;
+        saveConductorProgress();
         state.conductorSelectedTicket = null;
         document.getElementById("conductorCoachTitle").textContent = "Поезд №" + number + " · " + (train.name || "") + " · вагон №" + carNo + " · " + ticketDate(date);
         document.getElementById("conductorWork").classList.remove("hidden");
@@ -1053,6 +1136,7 @@
       document.getElementById("conductorArrivedBtn").classList.toggle("hidden", state.conductorIsArrived);
       document.getElementById("conductorDepartBtn").classList.toggle("hidden", !state.conductorIsArrived || !next);
       const tickets = conductorTicketsForCar();
+      renderConductorModeControls();
       renderConductorCoach(tickets);
       updateConductorTimer();
       updateConductorDepartureAvailability(tickets);
@@ -1070,8 +1154,38 @@
       const map = document.getElementById("conductorSeatMap");
       map.innerHTML = "";
       let red=0,yellow=0,green=0,orange=0,split=0;
+      const manualMode = state.conductorMode === "manual";
+      const manualSeats = state.conductorManualSeats || {};
       for (let n=1;n<=count;n++) {
         const list = bySeat.get(n) || [];
+        if (manualMode) {
+          const record = manualSeats[n];
+          const occupied = !!record && Number(record.destIndex) > currentIndex;
+          const exitsNext = occupied && Number(record.destIndex) === nextIndex;
+          const cls = occupied ? (exitsNext ? "yellow" : "red") : "";
+          if (occupied) { if (exitsNext) yellow++; else red++; } else green++;
+          const button = document.createElement("button");
+          button.className = "cond-seat " + cls;
+          button.textContent = String(n) + (exitsNext ? " ↓" : occupied ? " ●" : " ✓");
+          button.title = occupied ? "Нажми, чтобы освободить место" : "Нажми, чтобы отметить посадку";
+          button.onclick = () => {
+            if (state.conductorManualSeats[n]) {
+              delete state.conductorManualSeats[n];
+            } else {
+              const destination = Number(document.getElementById("conductorManualDestination").value);
+              if (!(destination > state.conductorIndex)) {
+                document.getElementById("conductorStatus").textContent = "Сначала выбери станцию высадки дальше текущей.";
+                return;
+              }
+              state.conductorManualSeats[n] = { originIndex: state.conductorIndex, destIndex: destination };
+            }
+            saveConductorProgress();
+            renderConductorCoach(tickets);
+            renderConductorModeControls();
+          };
+          map.appendChild(button);
+          continue;
+        }
         const onboard = list.find(t => t.boarding_status === "boarded" && Number(t.origin_index) <= currentIndex && Number(t.dest_index) >= currentIndex);
         const exitsHere = onboard && Number(onboard.dest_index) === currentIndex;
         const exitsNext = onboard && Number(onboard.dest_index) === nextIndex;
@@ -1095,10 +1209,29 @@
         };
         map.appendChild(button);
       }
-      document.getElementById("conductorSeatSummary").textContent =
-        "Занято: " + red + " · выходят: " + yellow + " · свободно: " + green + " · посадка: " + orange + " · смена пассажира: " + split;
+      document.getElementById("conductorSeatSummary").textContent = manualMode
+        ? "Занято вручную: " + red + " · выходят на следующей: " + yellow + " · свободно: " + green
+        : "Занято: " + red + " · выходят: " + yellow + " · свободно: " + green + " · посадка: " + orange + " · смена пассажира: " + split;
       const list = document.getElementById("conductorPassengerList");
+      const title = document.getElementById("conductorPassengerTitle");
+      const legend = document.getElementById("conductorSeatLegend");
       list.innerHTML = "";
+      if (manualMode) {
+        title.textContent = "Ручная занятость";
+        legend.textContent = "Красный — занято · жёлтый — выходит на следующей станции · зелёный — свободно.";
+        const active = Object.entries(manualSeats).filter(([seat, rec]) => Number(rec?.destIndex) > currentIndex).sort((a,b) => Number(a[0])-Number(b[0]));
+        if (!active.length) { list.textContent = "Нет вручную занятых мест."; return; }
+        active.forEach(([seat, rec]) => {
+          const item = document.createElement("div");
+          item.className = "cond-passenger";
+          const destination = state.conductorTrain.stops[Number(rec.destIndex)]?.station || "—";
+          item.textContent = "Место " + seat + " · высадка: " + destination;
+          list.appendChild(item);
+        });
+        return;
+      }
+      title.textContent = "Пассажиры вагона";
+      legend.textContent = "Красный — занято · жёлтый — выходит · зелёный — свободно · жёлто-зелёный — смена пассажира · оранжевый — посадка на следующей станции.";
       if (!tickets.length) { list.textContent = "На эту дату в вагоне билетов нет."; return; }
       tickets.forEach(t => {
         const origin = Number(t.origin_index ?? 0), dest = Number(t.dest_index ?? 0);
@@ -1128,9 +1261,14 @@
     }
 
     function updateConductorDepartureAvailability(tickets) {
+      const button = document.getElementById("conductorDepartBtn");
+      if (state.conductorMode === "manual") {
+        button.disabled = !state.conductorIsArrived;
+        document.getElementById("conductorStationHint").textContent = "Ручной режим: после прибытия можно отправляться дальше. Места с высадкой на этой станции будут освобождены автоматически.";
+        return;
+      }
       const pending = tickets.filter(t => Number(t.origin_index) === state.conductorIndex &&
         t.boarding_status !== "boarded" && t.boarding_status !== "alighted" && t.boarding_status !== "delayed");
-      const button = document.getElementById("conductorDepartBtn");
       button.disabled = !state.conductorIsArrived || pending.length > 0;
       document.getElementById("conductorStationHint").textContent = pending.length
         ? "Нужно отметить посадку ожидающих пассажиров или нажать «Пассажир опаздывает»: " + pending.map(t=>t.passenger_fio || ("билет №"+t.ticket_number)).join(", ")
@@ -1139,6 +1277,7 @@
 
     function conductorArrived() {
       state.conductorIsArrived = true;
+      saveConductorProgress();
       showConductorCoach();
       document.getElementById("conductorStatus").textContent = "Прибыл: " + state.conductorTrain.stops[state.conductorIndex].station;
     }
@@ -1151,6 +1290,10 @@
       state.conductorIndex++;
       state.conductorIsArrived = false;
       state.conductorNotified = false;
+      Object.keys(state.conductorManualSeats || {}).forEach(seat => {
+        if (Number(state.conductorManualSeats[seat]?.destIndex) <= state.conductorIndex) delete state.conductorManualSeats[seat];
+      });
+      saveConductorProgress();
       showConductorCoach();
     }
 
