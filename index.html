@@ -663,7 +663,7 @@
       }).filter(Boolean);
       const sortMode = document.getElementById("trainSort")?.value || "departure";
       const minutes = value => {
-        const match = /^(\\d{1,2}):(\\d{2})$/.exec(String(value || ""));
+        const match = /^(\d{1,2}):(\d{2})$/.exec(String(value || ""));
         return match ? Number(match[1]) * 60 + Number(match[2]) : 99999;
       };
       matches.sort((a,b) => {
