@@ -436,6 +436,22 @@
         <div id="syncStatus" class="hint" style="margin-top:8px;"></div>
       </div>
 
+      <div class="card" id="preissuedImportCard">
+        <h3 style="margin:0 0 8px;">Предварительно выписанные билеты</h3>
+        <p class="hint">Здесь можно будет загрузить список билетов, которые ты заранее распечатал. Импорт добавляет их в общую базу как выданные бумажные билеты: без онлайн-оплаты, но с блокировкой мест на указанном участке и дате.</p>
+        <label>JSON со списком билетов</label>
+        <textarea id="preissuedJson" rows="7" spellcheck="false" placeholder='{"tickets":[{"train_number":"237","departure_date":"27.12.2026","car_number":1,"seat_number":1,"origin_station":"Москва-Пассажирская-Киевская","destination_station":"Бекасово-1","passenger_fio":"Иванов Иван Иванович","price_byn":0}]}'></textarea>
+        <div class="hint">Можно вставить JSON из Google AI или выбрать .json-файл. Номер билета присвоит общая база. Обязательны поезд, дата, вагон, место, станция отправления и прибытия.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;">
+          <label class="btn-ghost" style="padding:10px 14px;border-radius:6px;cursor:pointer;margin:0;">Выбрать JSON-файл
+            <input id="preissuedFile" type="file" accept=".json,application/json" style="display:none;" onchange="readPreissuedFile(event)">
+          </label>
+          <button class="btn-primary" type="button" onclick="importPreissuedTickets()">Импортировать билеты</button>
+          <button class="btn-ghost" type="button" onclick="downloadPreissuedTemplate()">Скачать пример JSON</button>
+        </div>
+        <div id="preissuedImportStatus" class="hint" role="status" aria-live="polite" style="margin-top:9px;"></div>
+      </div>
+
       <div class="card">
         <h3 style="margin:0 0 8px;">Тарифы и ПК+</h3>
         <div class="grid-2" style="margin-bottom:10px;">
@@ -1489,6 +1505,141 @@
         } catch {}
       };
       reader.readAsText(file);
+    }
+
+    function readPreissuedFile(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("preissuedJson").value = String(reader.result || "");
+        document.getElementById("preissuedImportStatus").textContent = "Файл загружен. Проверь список и нажми «Импортировать билеты».";
+      };
+      reader.onerror = () => {
+        document.getElementById("preissuedImportStatus").textContent = "Не удалось прочитать файл.";
+      };
+      reader.readAsText(file, "UTF-8");
+    }
+
+    function downloadPreissuedTemplate() {
+      const example = {
+        tickets: [{
+          train_number: "237",
+          departure_date: "27.12.2026",
+          car_number: 1,
+          seat_number: 1,
+          origin_station: "Москва-Пассажирская-Киевская",
+          destination_station: "Бекасово-1",
+          passenger_fio: "Иванов Иван Иванович",
+          price_byn: 0
+        }]
+      };
+      downloadJson("preissued_tickets_example.json", example);
+    }
+
+    function normalizePreissuedDate(value) {
+      const raw = String(value || "").trim();
+      if (/^\\d{2}\\.\\d{2}\\.\\d{4}$/.test(raw)) return raw;
+      const iso = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);
+      if (iso) return iso[3] + "." + iso[2] + "." + iso[1];
+      throw new Error("Неверная дата «" + raw + "». Используй ДД.ММ.ГГГГ или ГГГГ-ММ-ДД.");
+    }
+
+    function normalizePreissuedTicket(item, index) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Запись №" + (index + 1) + " должна быть объектом.");
+      const trainNumber = String(item.train_number || item.train || "").trim();
+      const train = allTrains().find(t => String(t.number) === trainNumber);
+      if (!train) throw new Error("Запись №" + (index + 1) + ": поезд " + (trainNumber || "не указан") + " не найден в общей базе.");
+      if (train.cancelled || train.unseated) throw new Error("Запись №" + (index + 1) + ": для этого поезда нельзя импортировать места.");
+      const stops = train.stops || [];
+      const stationIndex = name => stops.findIndex(s => String(s.station).trim().toLocaleLowerCase("ru") === String(name || "").trim().toLocaleLowerCase("ru"));
+      const origin = String(item.origin_station || item.from || "").trim();
+      const destination = String(item.destination_station || item.to || "").trim();
+      const originIndex = stationIndex(origin);
+      const destIndex = stationIndex(destination);
+      if (!origin || originIndex < 0) throw new Error("Запись №" + (index + 1) + ": станция отправления не найдена в маршруте.");
+      if (!destination || destIndex < 0 || destIndex <= originIndex) throw new Error("Запись №" + (index + 1) + ": станция прибытия должна быть дальше по маршруту.");
+      const carNumber = Number(item.car_number ?? item.car);
+      const car = (train.consist || []).find(c => Number(c.car_number) === carNumber);
+      if (!Number.isInteger(carNumber) || !car) throw new Error("Запись №" + (index + 1) + ": неверный номер вагона.");
+      const seatNumber = Number(item.seat_number ?? item.seat);
+      if (!Number.isInteger(seatNumber) || seatNumber < 1 || seatNumber > Number(car.seats_count || 0)) throw new Error("Запись №" + (index + 1) + ": место должно быть от 1 до " + Number(car.seats_count || 0) + ".");
+      const date = normalizePreissuedDate(item.departure_date || item.date);
+      const price = item.price_byn === undefined || item.price_byn === null || item.price_byn === "" ? 0 : Number(item.price_byn);
+      if (!Number.isFinite(price) || price < 0) throw new Error("Запись №" + (index + 1) + ": неверная стоимость.");
+      return {
+        source: "terminal",
+        train_number: trainNumber,
+        train_name: train.name || "",
+        route: train.route || "",
+        message: train.message || "",
+        origin_station: stops[originIndex].station,
+        destination_station: stops[destIndex].station,
+        origin_index: originIndex,
+        dest_index: destIndex,
+        departure_date: date,
+        departure_time: stops[originIndex].departure || stops[originIndex].arrival || "",
+        arrival_time: stops[destIndex].arrival || stops[destIndex].departure || "",
+        car_number: carNumber,
+        car_label: car.car_label || car.car_type || "Купейный",
+        seat_number: seatNumber,
+        seats_list: [seatNumber],
+        seat_line: "Вагон №" + carNumber + " " + (car.car_label || car.car_type || "Купейный") + " | Место: " + seatNumber,
+        passenger_fio: String(item.passenger_fio || item.fio || "Пассажир").trim(),
+        doc_type: "Бумажный билет",
+        doc_value: "Предварительная выписка",
+        currency: "BYN",
+        price_byn: price,
+        boarding_status: "waiting",
+        preissued: true
+      };
+    }
+
+    async function importPreissuedTickets() {
+      const status = document.getElementById("preissuedImportStatus");
+      const key = document.getElementById("terminalAdminKey").value.trim();
+      if (key.length < 24) {
+        status.textContent = "Для импорта предварительных билетов нужен ключ администратора Terminal.";
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(document.getElementById("preissuedJson").value);
+      } catch (e) {
+        status.textContent = "JSON не прочитан: " + e.message;
+        return;
+      }
+      const rows = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.tickets) ? parsed.tickets : null;
+      if (!rows || !rows.length) {
+        status.textContent = "В JSON не найден непустой массив билетов (tickets).";
+        return;
+      }
+      if (!confirm("Импортировать " + rows.length + " предварительных билетов в общую базу? Места будут заблокированы на указанных участках и датах.")) return;
+      status.textContent = "Проверяю список билетов…";
+      const prepared = [];
+      const errors = [];
+      rows.forEach((row, i) => {
+        try { prepared.push({ index: i, record: normalizePreissuedTicket(row, i) }); }
+        catch (e) { errors.push("№" + (i + 1) + ": " + e.message); }
+      });
+      if (errors.length) {
+        status.textContent = "Импорт остановлен: сначала исправь ошибки в списке. " + errors.join(" | ");
+        return;
+      }
+      let imported = 0;
+      const failed = [];
+      for (const entry of prepared) {
+        try {
+          await cloudRequest("issue_ticket", { record: entry.record }, key);
+          imported++;
+        } catch (e) {
+          failed.push("№" + (entry.index + 1) + " (поезд " + entry.record.train_number + ", вагон " + entry.record.car_number + ", место " + entry.record.seat_number + "): " + e.message);
+        }
+      }
+      await loadCloud();
+      status.textContent = "Готово: добавлено " + imported + " из " + prepared.length + " билетов." +
+        (failed.length ? " Не добавлены: " + failed.join(" | ") : " Все места проверены общей базой и сохранены в Supabase.");
+      document.getElementById("preissuedFile").value = "";
     }
 
     function escapeHtml(value) {
