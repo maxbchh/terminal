@@ -345,6 +345,95 @@
           ]
         },
         {
+          "number": "237",
+          "name": "Бекасовский Экспресс",
+          "category": "Межрегиональные",
+          "route": "Москва-Бекасово-1",
+          "message": "Москва — Бекасово-1",
+          "unseated": false,
+          "cancelled": false,
+          "effective_from": "2026-10-10",
+          "stops": [
+            {
+              "station": "Москва-Пассажирская-Киевская",
+              "arrival": null,
+              "departure": "08:13"
+            },
+            {
+              "station": "Апрелевка",
+              "arrival": "08:51",
+              "departure": "08:53"
+            },
+            {
+              "station": "Бекасово-1",
+              "arrival": "08:59",
+              "departure": null
+            }
+          ],
+          "consist": [
+            {
+              "car_number": 1,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 2,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 3,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 4,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 5,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 6,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 7,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 8,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 9,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            },
+            {
+              "car_number": 10,
+              "car_type": "К",
+              "car_label": "Купейный(К)",
+              "seats_count": 36
+            }
+          ]
+        },
+        {
           "number": "65",
           "name": "Содружество",
           "category": "Международные",
