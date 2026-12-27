@@ -1539,8 +1539,8 @@
 
     function normalizePreissuedDate(value) {
       const raw = String(value || "").trim();
-      if (/^\\d{2}\\.\\d{2}\\.\\d{4}$/.test(raw)) return raw;
-      const iso = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);
+      if (/^[0-9]{2}\.[0-9]{2}\.[0-9]{4}$/.test(raw)) return raw;
+      const iso = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(raw);
       if (iso) return iso[3] + "." + iso[2] + "." + iso[1];
       throw new Error("Неверная дата «" + raw + "». Используй ДД.ММ.ГГГГ или ГГГГ-ММ-ДД.");
     }
