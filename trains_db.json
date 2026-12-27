@@ -357,17 +357,17 @@
             {
               "station": "Москва-Пассажирская-Киевская",
               "arrival": null,
-              "departure": "09:03"
+              "departure": "08:13"
             },
             {
               "station": "Апрелевка",
-              "arrival": "09:34",
-              "departure": "09:36"
+              "arrival": "08:51",
+              "departure": "08:53"
             },
             {
               "station": "Бекасово-1",
-              "arrival": "09:49",
-              "departure": "09:51"
+              "arrival": "08:59",
+              "departure": "09:01"
             }
           ],
           "consist": [
