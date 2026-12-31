@@ -1,5 +1,5 @@
 const CACHE_NAME = "mjd-terminal-shell-v1";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./display.html"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
 });
@@ -13,9 +13,9 @@ self.addEventListener("fetch", event => {
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then(response => {
       const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
+      caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       return response;
-    }).catch(() => caches.match("./index.html")));
+    }).catch(() => caches.match(request).then(cached => cached || caches.match("./index.html")));
     return;
   }
   event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
