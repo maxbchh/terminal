@@ -165,9 +165,9 @@ function renderBoard(){
  c.fillStyle='rgba(255,189,69,.045)';for(let gy=8;gy<h-8;gy+=dot*2)for(let gx=8;gx<w-8;gx+=dot*2)c.fillRect(gx,gy,1,1);
  let y=dot*9+8;
  const title=(train.number||'')+'  '+(train.name||'').toUpperCase();
- drawText(c,fitText(title,Math.floor((w-50)/pitch)),25,y,amber,dot/5);
  const liveClock=started?clockText(gameNow()):'--:--:--';
- const clockChars=liveClock.length, clockX=Math.max(25,w-25-clockChars*pitch);
+ const clockChars=liveClock.length, titleMax=Math.max(8,Math.floor((w-50)/pitch)-clockChars-2), clockX=Math.max(25,w-25-clockChars*pitch);
+ drawText(c,fitText(title,titleMax),25,y,amber,dot/5);
  drawText(c,liveClock,clockX,y,'#ffcf76',dot/5);
  y+=dot*9;
  c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
@@ -192,7 +192,7 @@ function renderBoard(){
  c.fillStyle='#261b0c';c.fillRect(22,h-48,w-44,1);
  const label=phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='running'&&blinkUntil&&Date.now()<blinkUntil?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ';
  const pulse=Math.floor(Date.now()/500)%2===0;
- drawText(c,pulse?'●':' ',25,footerY,'#ffbd45',dot/5);
+ drawText(c,pulse?'>':' ',25,footerY,'#ffbd45',dot/5);
  drawText(c,fitText(label,Math.floor((w-90)/pitch)),25+pitch*2,footerY,pulse?'#ffbd45':'#a8782d',dot/5);
  const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
  if(blink&&phase==='running'){c.fillStyle='rgba(255,189,69,.08)';c.fillRect(20,dot*15,w-40,dot*10);}
