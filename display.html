@@ -281,7 +281,7 @@ function applyKnownSchedules(){
 }
 async function loadTrains(){
  $('setupHint').textContent='Подключаюсь к общей базе Terminal…';
- try{const r=await fetch(API+'?action=bootstrap',{headers:{apikey:KEY,Authorization:'Bearer '+KEY},cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);if(!j.db?.sections)throw Error('Сервер не вернул разделы базы поездов');trains=Object.values(j.db.sections).flatMap(s=>Array.isArray(s.trains)?s.trains:[])}applyKnownSchedules();
+ try{const r=await fetch(API+'?action=bootstrap',{headers:{apikey:KEY,Authorization:'Bearer '+KEY},cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);if(!j.db?.sections)throw Error('Сервер не вернул разделы базы поездов');trains=Object.values(j.db.sections).flatMap(s=>Array.isArray(s.trains)?s.trains:[]);applyKnownSchedules()}
  catch(e){$('setupHint').textContent='Общая база недоступна: '+e.message+' · можно повторить загрузку.';trains=[]}
  const sel=$('trainSelect');sel.innerHTML='<option value="">Выбери поезд</option>';
  trains.sort((a,b)=>String(a.number).localeCompare(String(b.number),'ru',{numeric:true})).forEach(t=>{const o=document.createElement('option');o.value=t.number;o.textContent=t.number+' · '+(t.name||'')+' · '+(t.message||t.route||'');sel.appendChild(o)});
