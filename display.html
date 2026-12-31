@@ -155,47 +155,50 @@ function signed(sec){const sign=sec>0?'+':sec<0?'−':'';const a=Math.abs(Math.r
 function gameNow(){return gameSeconds+(Date.now()-clockBase)/1000}
 function setDelay(v){delaySeconds=Math.round(v);$('delay').textContent=signed(delaySeconds);$('delay').style.color=delaySeconds<0?'#ff6868':'#ffbd45'}
 function renderBoard(){
- const canvas=$('board'),shell=$('boardShell'),w=Math.max(360,Math.min(1500,shell.clientWidth)),h=Math.max(190,Math.min(1800,shell.clientHeight));
- const ratio=Math.min(window.devicePixelRatio||1,2);canvas.width=w*ratio;canvas.height=h*ratio;canvas.style.width=w+'px';canvas.style.height=h+'px';
+ const canvas=$('board'),shell=$('boardShell');
+ const w=Math.max(360,Math.min(1500,shell.clientWidth)),h=Math.max(190,Math.min(1800,shell.clientHeight));
+ const ratio=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=w*ratio;canvas.height=h*ratio;canvas.style.width=w+'px';canvas.style.height=h+'px';
  const c=canvas.getContext('2d');c.scale(ratio,ratio);c.fillStyle='#030303';c.fillRect(0,0,w,h);
- const stops=train?.stops||[],count=Math.max(1,stops.length);
- const top=dot=>dot*17+10, bottom=62;
- const dot=Math.max(2,Math.min(9,Math.floor(Math.min(w/135,(h-top(1)-bottom)/(count*9)))));
- const pitch=dot*6, rowH=dot*9, amber='#ffbd45',dim='#72501e';
- c.fillStyle='rgba(255,189,69,.045)';for(let gy=8;gy<h-8;gy+=dot*2)for(let gx=8;gx<w-8;gx+=dot*2)c.fillRect(gx,gy,1,1);
- let y=dot*9+8;
- const title=(train.number||'')+'  '+(train.name||'').toUpperCase();
- const liveClock=started?clockText(gameNow()):'--:--:--';
- const clockChars=liveClock.length, titleMax=Math.max(8,Math.floor((w-50)/pitch)-clockChars-2), clockX=Math.max(25,w-25-clockChars*pitch);
- drawText(c,fitText(title,titleMax),25,y,amber,dot/5);
- drawText(c,liveClock,clockX,y,'#ffcf76',dot/5);
- y+=dot*9;
- c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
- const left=25, right=w-25, timeW=Math.max(pitch*5,Math.floor(w*.19)), depX=right-timeW, arrX=depX-timeW, stationW=arrX-left-pitch;
+ const stops=train?.stops||[],count=stops.length;
+ const amber='#ffbd45',muted='#a97931',dim='#72501e';
+ const left=24,right=w-24;
+ const headerY=34;
+ const rowTop=headerY+42;
+ const footerSpace=48;
+ const rowH=count?Math.min(48,(h-rowTop-footerSpace)/count):30;
+ const dot=Math.max(1.25,Math.min(6,rowH/9,w/170));
+ const pitch=dot*6;
+ const timeChars=5;
+ const timeW=timeChars*pitch;
+ const depX=right-timeW*5;
+ const arrX=depX-timeW*5;
+ const stationW=Math.max(pitch*5,arrX-left-pitch*2);
  const stationChars=Math.max(5,Math.floor(stationW/pitch));
- drawText(c,fitText('СТАНЦИЯ',stationChars),left,y,'#b98a3b',dot/5);
- drawText(c,'ПРИБ.',arrX,y,'#b98a3b',dot/5);
- drawText(c,'ОТПР.',depX,y,'#b98a3b',dot/5);
- y+=dot*10;
+ const title=(train?.number||'')+'  '+(train?.name||'').toUpperCase();
+ const titleMax=Math.max(8,Math.floor((w-220)/pitch));
+ drawText(c,fitText(title,titleMax),left,headerY,amber,dot/5);
+ const delayLabel=delaySeconds<0?'ОПОЗДАНИЕ '+signed(-delaySeconds):delaySeconds>0?'ОПЕРЕЖЕНИЕ '+signed(delaySeconds):'ПО РАСПИСАНИЮ';
+ const delayX=Math.max(left+Math.min(title.length,titleMax)*pitch+12,right-delayLabel.length*pitch);
+ drawText(c,delayLabel,delayX,headerY,delaySeconds<0?'#ff7770':amber,dot/5);
+ drawText(c,'СТАНЦИЯ',left,rowTop,muted,dot/5);
+ drawText(c,'ПРИБ.',arrX,rowTop,muted,dot/5);
+ drawText(c,'ОТПР.',depX,rowTop,muted,dot/5);
+ const firstY=rowTop+rowH;
  stops.forEach((s,i)=>{
-   const rowY=y+i*rowH;
-   if(i===index){c.fillStyle='rgba(255,189,69,.12)';c.fillRect(20,rowY-dot*2,w-40,rowH-dot);}
-   const active=i===index, color=active?amber:(i<index?'#765a2c':'#b98a3b');
-   if(active)drawText(c,'>',left,rowY,color,dot/5);
-   const sx=left+(active?pitch*2:0);
-   drawText(c,fitText(s.station,Math.max(4,stationChars-(active?2:0))),sx,rowY,color,dot/5);
-   const a=s.arrival||'--:--',d=s.departure||'--:--';
-   drawText(c,a,arrX,rowY,s.arrival?color:dim,dot/5);
-   drawText(c,d,depX,rowY,s.departure?color:dim,dot/5);
+   const y=firstY+i*rowH;
+   const isCurrent=i===index;
+   const color=isCurrent?amber:(i<index?'#765a2c':'#b98a3b');
+   drawText(c,fitText(s.station,stationChars),left,y,color,dot/5);
+   drawText(c,s.arrival||'--:--',arrX,y,s.arrival?color:dim,dot/5);
+   drawText(c,s.departure||'--:--',depX,y,s.departure?color:dim,dot/5);
  });
- const footerY=h-34;
- c.fillStyle='#261b0c';c.fillRect(22,h-48,w-44,1);
- const label=phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='running'&&blinkUntil&&Date.now()<blinkUntil?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ';
- const pulse=Math.floor(Date.now()/500)%2===0;
- drawText(c,pulse?'>':' ',25,footerY,'#ffbd45',dot/5);
- drawText(c,fitText(label,Math.floor((w-90)/pitch)),25+pitch*2,footerY,pulse?'#ffbd45':'#a8782d',dot/5);
- const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
- if(blink&&phase==='running'){c.fillStyle='rgba(255,189,69,.08)';c.fillRect(20,dot*15,w-40,dot*10);}
+ const now=started?clockText(gameNow()):'--:--:--';
+ const nxt=nextArrival();
+ const eta=nxt?nxt.time-delaySeconds-gameNow():null;
+ const footer=eta===null?'':(eta>=0?'ДО ПРИБЫТИЯ ':'')+clockText(Math.abs(eta));
+ if(footer)drawText(c,footer,left,h-12,muted,dot/5);
+ drawText(c,now,right-now.length*pitch,h-12,muted,dot/5);
 }
 function updateTimer(){
  if(!started)return;
