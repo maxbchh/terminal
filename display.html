@@ -171,8 +171,8 @@ function renderBoard(){
  const pitch=dot*6;
  const timeChars=5;
  const timeW=timeChars*pitch;
- const depX=right-timeW*5;
- const arrX=depX-timeW*5;
+ const depX=right-timeW;
+ const arrX=depX-timeW;
  const stationW=Math.max(pitch*5,arrX-left-pitch*2);
  const stationChars=Math.max(5,Math.floor(stationW/pitch));
  const title=(train?.number||'')+'  '+(train?.name||'').toUpperCase();
