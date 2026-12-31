@@ -168,7 +168,7 @@ function renderBoard(){
  drawText(c,fitText(title,Math.floor((w-50)/pitch)),25,y,amber,dot/5);
  y+=dot*9;
  c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
- const left=25, right=w-25, timeW=Math.max(pitch*5,Math.floor(w*.19)), depX=right-timeW*5, arrX=depX-timeW*5, stationW=arrX-left-pitch;
+ const left=25, right=w-25, timeW=Math.max(pitch*5,Math.floor(w*.19)), depX=right-timeW, arrX=depX-timeW, stationW=arrX-left-pitch;
  const stationChars=Math.max(5,Math.floor(stationW/pitch));
  drawText(c,fitText('СТАНЦИЯ',stationChars),left,y,'#b98a3b',dot/5);
  drawText(c,'ПРИБ.',arrX,y,'#b98a3b',dot/5);
