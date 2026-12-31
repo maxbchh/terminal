@@ -12369,6 +12369,252 @@
               "seats_count": 0
             }
           ]
+        },
+        {
+          "name": "НОВОГОДНИЙ ЭКСПРЕСС",
+          "category": "Праздничные",
+          "unseated": false,
+          "cancelled": false,
+          "effective_from": "2026-12-31",
+          "effective_to": "2027-01-07",
+          "consist": [
+            {
+              "car_number": 1,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 2,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 3,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 4,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 5,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 6,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 7,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 8,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 9,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 10,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 11,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 12,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 13,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            }
+          ],
+          "number": "101",
+          "route": "Сухиничи-Москва",
+          "message": "Сухиничи-Главные — Москва-Пассажирская-Киевская",
+          "stops": [
+            {
+              "station": "Сухиничи-Главные",
+              "arrival": null,
+              "departure": "03:53"
+            },
+            {
+              "station": "Калуга-2",
+              "arrival": "04:21",
+              "departure": "04:34"
+            },
+            {
+              "station": "Малоярославец",
+              "arrival": "04:59",
+              "departure": "05:06"
+            },
+            {
+              "station": "Бекасово-1",
+              "arrival": "05:34",
+              "departure": "05:39"
+            },
+            {
+              "station": "Апрелевка",
+              "arrival": "05:46",
+              "departure": "05:49"
+            },
+            {
+              "station": "Москва-Пассажирская-Киевская",
+              "arrival": "06:25",
+              "departure": null
+            }
+          ]
+        },
+        {
+          "name": "НОВОГОДНИЙ ЭКСПРЕСС",
+          "category": "Праздничные",
+          "unseated": false,
+          "cancelled": false,
+          "effective_from": "2026-12-31",
+          "effective_to": "2027-01-07",
+          "consist": [
+            {
+              "car_number": 1,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 2,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 3,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 4,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 5,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 6,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 7,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 8,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 9,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 10,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 11,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 12,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            },
+            {
+              "car_number": 13,
+              "car_type": "К",
+              "car_label": "Купейный",
+              "seats_count": 54
+            }
+          ],
+          "number": "102",
+          "route": "Москва-Сухиничи",
+          "message": "Москва-Пассажирская-Киевская — Сухиничи-Главные",
+          "stops": [
+            {
+              "station": "Москва-Пассажирская-Киевская",
+              "arrival": null,
+              "departure": "20:11"
+            },
+            {
+              "station": "Апрелевка",
+              "arrival": "20:42",
+              "departure": "20:45"
+            },
+            {
+              "station": "Бекасово-1",
+              "arrival": "20:58",
+              "departure": "21:03"
+            },
+            {
+              "station": "Малоярославец",
+              "arrival": "21:27",
+              "departure": "21:34"
+            },
+            {
+              "station": "Калуга-2",
+              "arrival": "21:59",
+              "departure": "22:12"
+            },
+            {
+              "station": "Сухиничи-Главные",
+              "arrival": "22:37",
+              "departure": null
+            }
+          ]
         }
       ]
     },
