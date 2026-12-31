@@ -158,26 +158,39 @@ function renderBoard(){
  const canvas=$('board'),shell=$('boardShell'),w=Math.max(360,Math.min(1500,shell.clientWidth)),h=Math.max(190,Math.min(1800,shell.clientHeight));
  const ratio=Math.min(window.devicePixelRatio||1,2);canvas.width=w*ratio;canvas.height=h*ratio;canvas.style.width=w+'px';canvas.style.height=h+'px';
  const c=canvas.getContext('2d');c.scale(ratio,ratio);c.fillStyle='#030303';c.fillRect(0,0,w,h);
- const dot=Math.max(2,Math.min(9,Math.floor(Math.min(w/115,h/135))));const unit=6*dot;const max=Math.floor((w-50)/unit);const amber='#ffbd45',dim='#72501e';c.fillStyle='rgba(255,189,69,.055)';for(let gy=8;gy<h-8;gy+=dot*2)for(let gx=8;gx<w-8;gx+=dot*2)c.fillRect(gx,gy,1,1);
- const stop=currentStop(),arrival=stop?.arrival,departure=stop?.departure;
- const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
- let y=Math.max(22,Math.floor(h*.12));
+ const stops=train?.stops||[],count=Math.max(1,stops.length);
+ const top=dot=>dot*17+10, bottom=62;
+ const dot=Math.max(2,Math.min(9,Math.floor(Math.min(w/135,(h-top(1)-bottom)/(count*9)))));
+ const pitch=dot*6, rowH=dot*9, amber='#ffbd45',dim='#72501e';
+ c.fillStyle='rgba(255,189,69,.045)';for(let gy=8;gy<h-8;gy+=dot*2)for(let gx=8;gx<w-8;gx+=dot*2)c.fillRect(gx,gy,1,1);
+ let y=dot*9+8;
  const title=(train.number||'')+'  '+(train.name||'').toUpperCase();
- drawText(c,fitText(title,max),25,y,amber,dot/5);y+=dot*12;
- c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
- const station=stop?.station||'СТАНЦИЯ НЕ УКАЗАНА';
- if(!(phase==='running'&&blinkUntil&&Date.now()<blinkUntil&&blink))drawText(c,fitText(station,max),25,y,amber,dot/5);
- y+=dot*11;
- if(arrival)drawText(c,'ПРИБЫТИЕ  '+arrival,25,y,'#b98a3b',dot/5);
- else if(departure)drawText(c,'ПРИБЫТИЕ  --:--',25,y,dim,dot/5);
+ drawText(c,fitText(title,Math.floor((w-50)/pitch)),25,y,amber,dot/5);
  y+=dot*9;
- if(departure)drawText(c,'ОТПРАВЛЕНИЕ  '+departure,25,y,'#b98a3b',dot/5);
- else drawText(c,'ОТПРАВЛЕНИЕ  --:--',25,y,dim,dot/5);
- y+=dot*11;
- const nxt=nextArrival();
- if(nxt)drawText(c,fitText('СЛЕДУЮЩАЯ  '+nxt.stop.station,max),25,y,'#d7a24a',dot/5);
- c.fillStyle='#261b0c';c.fillRect(22,h-20,w-44,1);
- drawText(c,fitText(phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='running'&&blinkUntil&&Date.now()<blinkUntil?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ',Math.floor((w-50)/unit)),25,h-14,'#a8782d',dot/5);
+ c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
+ const left=25, right=w-25, timeW=Math.max(pitch*5,Math.floor(w*.19)), depX=right-timeW*5, arrX=depX-timeW*5, stationW=arrX-left-pitch;
+ const stationChars=Math.max(5,Math.floor(stationW/pitch));
+ drawText(c,fitText('СТАНЦИЯ',stationChars),left,y,'#b98a3b',dot/5);
+ drawText(c,'ПРИБ.',arrX,y,'#b98a3b',dot/5);
+ drawText(c,'ОТПР.',depX,y,'#b98a3b',dot/5);
+ y+=dot*10;
+ stops.forEach((s,i)=>{
+   const rowY=y+i*rowH;
+   if(i===index){c.fillStyle='rgba(255,189,69,.12)';c.fillRect(20,rowY-dot*2,w-40,rowH-dot);}
+   const active=i===index, color=active?amber:(i<index?'#765a2c':'#b98a3b');
+   if(active)drawText(c,'>',left,rowY,color,dot/5);
+   const sx=left+(active?pitch*2:0);
+   drawText(c,fitText(s.station,Math.max(4,stationChars-(active?2:0))),sx,rowY,color,dot/5);
+   const a=s.arrival||'--:--',d=s.departure||'--:--';
+   drawText(c,a,arrX,rowY,s.arrival?color:dim,dot/5);
+   drawText(c,d,depX,rowY,s.departure?color:dim,dot/5);
+ });
+ const footerY=h-15;
+ c.fillStyle='#261b0c';c.fillRect(22,h-28,w-44,1);
+ const label=phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='running'&&blinkUntil&&Date.now()<blinkUntil?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ';
+ drawText(c,fitText(label,Math.floor((w-50)/pitch)),25,footerY,'#a8782d',dot/5);
+ const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
+ if(blink&&phase==='running'){c.fillStyle='rgba(255,189,69,.08)';c.fillRect(20,dot*15,w-40,dot*10);}
 }
 function updateTimer(){
  if(!started)return;
