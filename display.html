@@ -232,7 +232,7 @@ function renderBoard(){
  const stationChars=Math.max(5,Math.floor(stationW/pitch));
  const title=(train?.number||'')+'  '+(train?.name||'').toUpperCase();
  const titleMax=Math.max(8,Math.floor((w-220)/pitch));
- drawText(c,fitText(title,titleMax),left,headerY,amber,dot/5);
+ drawText(c,fitText(title,titleMax),left,headerY+22,amber,dot/5);
  drawText(c,'СТАНЦИЯ',left,rowTop,muted,dot/5);
  drawText(c,'ПРИБ.',arrX,rowTop,muted,dot/5);
  drawText(c,'ОТПР.',depX,rowTop,muted,dot/5);
