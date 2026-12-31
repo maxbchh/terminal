@@ -16,8 +16,8 @@ button:active{background:#383838}button:disabled{opacity:.4}
 #screen{flex:1;min-height:0;min-width:0;display:grid;place-items:center;padding:clamp(8px,2vw,28px);position:relative}
 #boardShell{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #board{display:block;max-width:100%;max-height:100%;image-rendering:pixelated}
-#timer{position:absolute;z-index:5;left:50%;bottom:clamp(12px,3vh,28px);transform:translateX(-50%);font-family:Consolas,monospace;font-size:clamp(18px,3vw,34px);font-weight:800;color:var(--amber);white-space:nowrap;text-shadow:0 0 10px #9b5b13;background:rgba(0,0,0,.88);border:1px solid #6f4a17;border-radius:4px;padding:8px 14px;min-width:220px;text-align:center;letter-spacing:.04em}
-#delay{position:absolute;z-index:5;top:14px;right:18px;color:var(--amber);font:700 clamp(14px,2vw,22px) Consolas,monospace;background:rgba(0,0,0,.82);padding:5px 8px;border:1px solid #503817;border-radius:3px}
+#timer{position:absolute;z-index:5;left:50%;bottom:clamp(8px,2vh,18px);transform:translateX(-50%);font-family:Consolas,monospace;font-size:clamp(16px,2.4vw,27px);font-weight:700;color:var(--amber);white-space:nowrap;text-shadow:0 0 8px #9b5b13;background:transparent;border:0;border-radius:0;padding:0;min-width:0;text-align:center;letter-spacing:.02em}
+#delay{position:absolute;z-index:5;top:12px;right:18px;color:var(--amber);font:700 clamp(13px,1.8vw,20px) Consolas,monospace;background:transparent;padding:0;border:0;border-radius:0}
 #controls{background:#111;border-top:1px solid #333;padding:10px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 #controls button{min-width:110px}#controls .danger{border-color:#754444;color:#ffaaaa}
 #smallInfo{color:#999;font:12px Consolas,monospace;padding:0 10px}
@@ -178,9 +178,6 @@ function renderBoard(){
  const title=(train?.number||'')+'  '+(train?.name||'').toUpperCase();
  const titleMax=Math.max(8,Math.floor((w-220)/pitch));
  drawText(c,fitText(title,titleMax),left,headerY,amber,dot/5);
- const delayLabel=delaySeconds<0?'ОПОЗДАНИЕ '+signed(-delaySeconds):delaySeconds>0?'ОПЕРЕЖЕНИЕ '+signed(delaySeconds):'ПО РАСПИСАНИЮ';
- const delayX=Math.max(left+Math.min(title.length,titleMax)*pitch+12,right-delayLabel.length*pitch);
- drawText(c,delayLabel,delayX,headerY,delaySeconds<0?'#ff7770':amber,dot/5);
  drawText(c,'СТАНЦИЯ',left,rowTop,muted,dot/5);
  drawText(c,'ПРИБ.',arrX,rowTop,muted,dot/5);
  drawText(c,'ОТПР.',depX,rowTop,muted,dot/5);
