@@ -1234,7 +1234,7 @@
         const item = document.createElement("div");
         item.className = "cond-passenger" + (String(t.ticket_number) === String(state.conductorSelectedTicket) ? " active" : "");
         const seatList = Array.isArray(t.seats_list) && t.seats_list.length ? t.seats_list.join(", ") : (t.seat_number || "Без места");
-        item.innerHTML = "<strong>" + escapeHtml(t.passenger_fio || "Пассажир") + "</strong><div class='sub'>Билет №" + escapeHtml(t.source_ticket_number || t.ticket_number) + " · место " + escapeHtml(seatList) + "</div><div class='sub'>Садится: " + escapeHtml(t.origin_station || "—") + " · выходит: " + escapeHtml(t.destination_station || "—") + "</div><div class='sub'>Статус: " + statusText + "</div>";
+        item.innerHTML = "<strong>" + escapeHtml(t.passenger_fio || "Пассажир") + "</strong><div class='sub'>Билет №" + escapeHtml(t.source_ticket_number || t.ticket_number) + " · место " + escapeHtml(seatList) + "</div><div class='sub'>Садится: " + escapeHtml(t.origin_station || "—") + " · выходит: " + escapeHtml(t.destination_station || "—") + "</div><div class='sub'>Статус: " + statusText + (t.legacy_conflict ? " · ⚠ пересечение места в исходном списке" : "") + "</div>";
         const actions = document.createElement("div");
         actions.className = "cond-actions";
         if (t.boarding_status === "boarded" && dest === currentIndex) {
