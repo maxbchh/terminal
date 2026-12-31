@@ -244,6 +244,8 @@ function updateTimer(){
  if(phase==='running'&&nxt&&eta<=0){index=nxt.i;phase='arrived';manualHold=false;blinkUntil=0;setDelay(delaySeconds);$('departurePhase').textContent='';renderBoard();saveSession()}
  if(phase==='boarding'&&Date.now()-phaseAt>=30000){phase='running';phaseAt=Date.now();blinkUntil=Date.now()+60000;$('departurePhase').textContent='ПОЕЗД ОТПРАВЛЯЕТСЯ';$('departBtn').disabled=true;renderBoard();saveSession()}
  if(phase==='running'&&blinkUntil&&Date.now()>=blinkUntil){departedStops.add(index);blinkUntil=0;$('departurePhase').textContent='';renderBoard();saveSession()}
+ if(phase==='boarding')$('departurePhase').textContent='ОТМАШКА · '+Math.max(0,Math.ceil((30000-(Date.now()-phaseAt))/1000))+' СЕК';
+ if(phase==='running'&&blinkUntil>Date.now())$('departurePhase').textContent='ОТПРАВЛЕНИЕ · '+Math.max(0,Math.ceil((blinkUntil-Date.now())/1000))+' СЕК';
  if(phase==='running'&&Date.now()>=nextDrift){delaySeconds+=Math.random()<.5?-1:1;nextDrift=Date.now()+22000+Math.random()*18000;setDelay(delaySeconds)}
  $('departBtn').disabled=!(phase==='arrived'||phase==='idle');
  $('timer').style.color=eta!==null&&eta<0?'#ff7777':'#ffbd45';
