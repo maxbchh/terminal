@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;--amber:#ffbd45;--dim:#795a24;--black:#030303}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;color:#eee;font-family:Arial,sans-serif}
-body{min-height:100dvh}.hidden{display:none!important}
+body{min-height:100dvh;overscroll-behavior:none;touch-action:manipulation}.hidden{display:none!important}
 #setup{min-height:100dvh;display:grid;place-items:center;padding:22px;background:#080808}
 .setup-box{width:min(560px,100%);border:1px solid #353535;background:#111;padding:24px;border-radius:8px}
 h1{font-size:23px;margin:0 0 20px;font-weight:650}label{display:block;color:#aaa;font-size:13px;margin:14px 0 6px}
@@ -13,7 +13,7 @@ button:active{background:#383838}button:disabled{opacity:.4}
 .primary{background:#a66a13;border-color:#c98c2e;color:#080808;font-weight:700}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 #work{height:100dvh;display:flex;flex-direction:column;background:#000}
-#screen{flex:1;min-height:0;display:grid;place-items:center;padding:clamp(8px,2vw,28px);position:relative}
+#screen{flex:1;min-height:0;min-width:0;display:grid;place-items:center;padding:clamp(8px,2vw,28px);position:relative}
 #boardShell{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #board{display:block;max-width:100%;max-height:100%;image-rendering:pixelated}
 #timer{position:absolute;left:50%;bottom:clamp(12px,3vh,28px);transform:translateX(-50%);font-family:Consolas,monospace;font-size:clamp(18px,3vw,34px);color:var(--amber);white-space:nowrap;text-shadow:0 0 10px #9b5b13}
@@ -23,6 +23,7 @@ button:active{background:#383838}button:disabled{opacity:.4}
 #smallInfo{color:#999;font:12px Consolas,monospace;padding:0 10px}
 #departurePhase{color:#ffcf76;font:12px Consolas,monospace;min-width:150px;text-align:center}
 @media(max-width:600px){#controls{gap:6px;padding:8px}#controls button{min-width:0;flex:1 1 28%;padding:11px 6px;font-size:13px}#smallInfo{width:100%;text-align:center;order:5}}
+@media (orientation:portrait) and (min-width:600px){#screen{padding:18px 22px 54px}#boardShell{width:100%;height:100%;max-width:100%;max-height:100%}#controls{padding:12px 18px;gap:10px;justify-content:space-evenly}#controls button{flex:1 1 29%;min-width:0;min-height:54px;font-size:16px;padding:12px 8px}#departurePhase{flex:1 1 40%;font-size:14px}#smallInfo{flex:1 1 100%;text-align:center;font-size:13px}#timer{font-size:clamp(22px,3.2vw,38px);bottom:14px}#delay{font-size:clamp(17px,2.4vw,27px)}.setup-box{width:min(720px,92vw);padding:30px}h1{font-size:30px}label{font-size:16px}input,select{font-size:18px;padding:16px}}
 body.fullscreen #controls{opacity:.08;transition:opacity .2s}body.fullscreen #controls:hover{opacity:1}
 </style></head><body>
 <section id="setup"><div class="setup-box">
@@ -154,10 +155,10 @@ function signed(sec){const sign=sec>0?'+':sec<0?'−':'';const a=Math.abs(Math.r
 function gameNow(){return gameSeconds+(Date.now()-clockBase)/1000}
 function setDelay(v){delaySeconds=Math.round(v);$('delay').textContent=signed(delaySeconds);$('delay').style.color=delaySeconds<0?'#ff6868':'#ffbd45'}
 function renderBoard(){
- const canvas=$('board'),shell=$('boardShell'),w=Math.max(360,Math.min(1500,shell.clientWidth)),h=Math.max(190,Math.min(620,shell.clientHeight));
+ const canvas=$('board'),shell=$('boardShell'),w=Math.max(360,Math.min(1500,shell.clientWidth)),h=Math.max(190,Math.min(1800,shell.clientHeight));
  const ratio=Math.min(window.devicePixelRatio||1,2);canvas.width=w*ratio;canvas.height=h*ratio;canvas.style.width=w+'px';canvas.style.height=h+'px';
  const c=canvas.getContext('2d');c.scale(ratio,ratio);c.fillStyle='#030303';c.fillRect(0,0,w,h);
- const dot=Math.max(2,Math.min(5,Math.floor(w/250)));const unit=6*dot;const max=Math.floor((w-50)/unit);const amber='#ffbd45',dim='#72501e';c.fillStyle='rgba(255,189,69,.055)';for(let gy=8;gy<h-8;gy+=dot*2)for(let gx=8;gx<w-8;gx+=dot*2)c.fillRect(gx,gy,1,1);
+ const dot=Math.max(2,Math.min(9,Math.floor(Math.min(w/115,h/135))));const unit=6*dot;const max=Math.floor((w-50)/unit);const amber='#ffbd45',dim='#72501e';c.fillStyle='rgba(255,189,69,.055)';for(let gy=8;gy<h-8;gy+=dot*2)for(let gx=8;gx<w-8;gx+=dot*2)c.fillRect(gx,gy,1,1);
  const stop=currentStop(),arrival=stop?.arrival,departure=stop?.departure;
  const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
  let y=Math.max(22,Math.floor(h*.12));
@@ -184,7 +185,8 @@ function updateTimer(){
  $('timer').textContent=eta===null?'КОНЕЧНАЯ СТАНЦИЯ':(eta>=0?'ДО ПРИБЫТИЯ ':'ОТСТАВАНИЕ ')+clockText(Math.abs(eta));
  $('smallInfo').textContent='ИГРОВОЕ ВРЕМЯ '+clockText(now)+' · '+train.number+' · '+(index+1)+'/'+train.stops.length;
  if(phase==='running'&&nxt&&eta<=0){index=nxt.i;phase='arrived';manualHold=false;blinkUntil=0;setDelay(delaySeconds);$('departurePhase').textContent='';renderBoard();saveSession()}
- if(phase==='boarding'&&Date.now()-phaseAt>=30000){phase='running';phaseAt=Date.now();blinkUntil=Date.now()+60000;$('departurePhase').textContent='ПОЕЗД ОТПРАВЛЯЕТСЯ';$('departBtn').disabled=true;renderBoard();saveSession()}\n if(phase==='running'&&blinkUntil&&Date.now()>=blinkUntil){blinkUntil=0;$('departurePhase').textContent='';renderBoard();saveSession()}\n if(phase==='running'&&Date.now()>=nextDrift){delaySeconds+=Math.random()<.5?-1:1;nextDrift=Date.now()+22000+Math.random()*18000;setDelay(delaySeconds)}\n $('departBtn').disabled=!(phase==='arrived'||phase==='idle');
+ if(phase==='boarding'&&Date.now()-phaseAt>=30000){phase='running';phaseAt=Date.now();blinkUntil=Date.now()+60000;$('departurePhase').textContent='ПОЕЗД ОТПРАВЛЯЕТСЯ';$('departBtn').disabled=true;renderBoard();saveSession()}
+ if(phase==='running'&&blinkUntil&&Date.now()>=blinkUntil){blinkUntil=0;$('departurePhase').textContent='';renderBoard();saveSession()}\n if(phase==='running'&&Date.now()>=nextDrift){delaySeconds+=Math.random()<.5?-1:1;nextDrift=Date.now()+22000+Math.random()*18000;setDelay(delaySeconds)}\n $('departBtn').disabled=!(phase==='arrived'||phase==='idle');
  $('timer').style.color=eta!==null&&eta<0?'#ff7777':'#ffbd45';
 }
 function saveSession(){try{localStorage.setItem('terminal_display_session',JSON.stringify({number:train?.number,index,gameSeconds:gameNow(),delaySeconds,phase}))}catch(e){}}
@@ -199,12 +201,12 @@ function begin(){
 }
 async function loadTrains(){
  $('setupHint').textContent='Подключаюсь к общей базе Terminal…';
- try{const r=await fetch(API+'?action=bootstrap',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);trains=Object.values(j.db?.sections||{}).flatMap(s=>s.trains||[])}
+ try{const r=await fetch(API+'?action=bootstrap',{headers:{apikey:KEY,Authorization:'Bearer '+KEY},cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);if(!j.db?.sections)throw Error('Сервер не вернул разделы базы поездов');trains=Object.values(j.db.sections).flatMap(s=>Array.isArray(s.trains)?s.trains:[])}
  catch(e){$('setupHint').textContent='Общая база недоступна: '+e.message+' · можно повторить загрузку.';trains=[]}
  const sel=$('trainSelect');sel.innerHTML='<option value="">Выбери поезд</option>';
  trains.sort((a,b)=>String(a.number).localeCompare(String(b.number),'ru',{numeric:true})).forEach(t=>{const o=document.createElement('option');o.value=t.number;o.textContent=t.number+' · '+(t.name||'')+' · '+(t.message||t.route||'');sel.appendChild(o)});
  if(trains.some(t=>t.number==='133Ч'))sel.value='133Ч';
- $('startBtn').disabled=!trains.length;$('setupHint').textContent=trains.length?'Загружено поездов: '+trains.length+'. Введи время из игры.':'Поезда не найдены. Проверь подключение к Terminal.';
+ $('startBtn').disabled=!trains.length;$('setupHint').textContent=trains.length?'Загружено поездов: '+trains.length+'. Введи время из игры.':'В общей базе нет поездов. Обнови страницу или проверь базу Terminal.';
 }
 $('startBtn').onclick=begin;$('backBtn').onclick=()=>location.href='./';$('departBtn').onclick=()=>{if(!(phase==='arrived'||phase==='idle'))return;phase='boarding';phaseAt=Date.now();$('departurePhase').textContent='ОТМАШКА · 30 СЕКУНД';$('departBtn').disabled=true;renderBoard();saveSession()};
 
