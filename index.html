@@ -236,7 +236,9 @@
       #view-results { max-width:1080px; }
     }
 
-  </style>
+  
+.btn-tablo{background:linear-gradient(180deg,#ffe18a 0%,#ffc43d 48%,#f2a900 100%)!important;color:#241600!important;border:1px solid #ffe6a0!important;border-radius:16px!important;font-weight:800;box-shadow:0 7px 20px rgba(255,184,35,.25),inset 0 1px 0 rgba(255,255,255,.7)}
+</style>
 </head>
 <body>
   <header>
@@ -248,7 +250,7 @@
       <button class="btn-secondary" onclick="showView('search')">Купить билет</button>
       <button class="btn-secondary" onclick="showView('tickets')">Заказы (<span id="ticketCount">0</span>)</button>
       <button class="btn-secondary" onclick="openConductor()">Проводник</button>
-      <button class="btn-secondary" onclick="window.open('./display.html','_blank','noopener')">Табло</button>
+      <button class="btn-secondary btn-tablo" onclick="window.open('./display.html','_blank','noopener')">Табло</button>
       <button class="btn-ghost" onclick="showView('editor')">Редактор</button>
     </div>
   </header>
