@@ -280,6 +280,7 @@ function applyKnownSchedules(){
   ]
  };
  for(const t of trains){const key=String(t.number||'').replace(/\s/g,'').toUpperCase();if(schedules[key])t.stops=schedules[key].map(([station,arrival,departure])=>({station,arrival:arrival||'',departure:departure||''}));}
+ for(const key of Object.keys(schedules)){if(!trains.some(t=>String(t.number||'').replace(/\s/g,'').toUpperCase()===key))trains.push({number:key,name:'Союз',stops:schedules[key].map(([station,arrival,departure])=>({station,arrival:arrival||'',departure:departure||''}))});}
 }
 async function loadTrains(){
  $('setupHint').textContent='Подключаюсь к общей базе Terminal…';
