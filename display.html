@@ -48,7 +48,7 @@ body.fullscreen #controls{opacity:.08;transition:opacity .2s}body.fullscreen #co
 const API='https://yycaxmfljqzfkjukplkz.supabase.co/functions/v1/terminal-api';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5Y2F4bWZsanF6ZmtqdWtwbGt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTM1MDEsImV4cCI6MjEwOTM2OTUwMX0.S9y6--cPU-c0uSxNHWdO6ede8uXm65iRhCyWYIKio6Y';
 const $=id=>document.getElementById(id);
-let trains=[],train=null,index=0,gameSeconds=0,clockBase=0,delaySeconds=0,lastDrift=0,phase='idle',phaseAt=0,blinkUntil=0,manualHold=false,started=false,timer=null;
+let trains=[],train=null,index=0,gameSeconds=0,clockBase=0,delaySeconds=0,lastDrift=Date.now(),nextDrift=Date.now()+24000,phase='idle',phaseAt=0,blinkUntil=0,manualHold=false,started=false,timer=null;
 const FONT = {};
 function glyph(ch, rows){ FONT[ch] = rows.map(r=>parseInt(r,2)); }
 glyph(' ', ['00000','00000','00000','00000','00000','00000','00000']);
@@ -180,7 +180,7 @@ function renderBoard(){
 }
 function updateTimer(){
  if(!started)return;
- const now=gameNow(),nxt=nextArrival(),eta=nxt?nxt.time+delaySeconds-now:null;
+ const now=gameNow(),nxt=nextArrival(),eta=nxt?nxt.time-delaySeconds-now:null;
  $('timer').textContent=eta===null?'КОНЕЧНАЯ СТАНЦИЯ':(eta>=0?'ДО ПРИБЫТИЯ ':'ОТСТАВАНИЕ ')+clockText(Math.abs(eta));
  $('smallInfo').textContent='ИГРОВОЕ ВРЕМЯ '+clockText(now)+' · '+train.number+' · '+(index+1)+'/'+train.stops.length;
  if(phase==='running'&&nxt&&eta<=0){index=nxt.i;phase='arrived';manualHold=false;blinkUntil=0;setDelay(delaySeconds);$('departurePhase').textContent='';renderBoard();saveSession()}
@@ -194,7 +194,7 @@ function saveSession(){try{localStorage.setItem('terminal_display_session',JSON.
 function begin(){
  const t=$('trainSelect').value;train=trains.find(x=>x.number===t);if(!train)return;
  const secs=parseTime($('gameTime').value);if(secs===null){alert('Введи игровое время');return}
- index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;blinkUntil=0;
+ index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;blinkUntil=0;lastDrift=Date.now();nextDrift=Date.now()+24000;
  $('setup').classList.add('hidden');$('work').classList.remove('hidden');setDelay(0);
  const st=currentStop();phase=st?.arrival?'running':'idle';
  $('arriveBtn').disabled=true;$('departBtn').disabled=false;renderBoard();updateTimer();saveSession();
