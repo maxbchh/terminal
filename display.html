@@ -35,7 +35,7 @@ body.fullscreen #controls{opacity:.08;transition:opacity .2s}body.fullscreen #co
 <section id="work" class="hidden">
 <div id="screen"><div id="boardShell"><canvas id="board"></canvas></div><div id="delay">+00:00</div><div id="timer">ДО ПРИБЫТИЯ 00:00</div></div>
 <div id="controls">
-<button id="arriveBtn" class="primary">Прибытие</button>
+
 <button id="departBtn" class="primary">Отправление</button>
 <button id="lateBtn">−1 мин</button>
 <button id="earlyBtn">+1 мин</button>
@@ -165,7 +165,7 @@ function renderBoard(){
  drawText(c,fitText(title,max),25,y,amber,dot/5);y+=dot*12;
  c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
  const station=stop?.station||'СТАНЦИЯ НЕ УКАЗАНА';
- if(!(phase==='departed'&&blink))drawText(c,fitText(station,max),25,y,blink?'#050505':amber,dot/5);
+ if(!(phase==='running'&&blinkUntil&&Date.now()<blinkUntil&&blink))drawText(c,fitText(station,max),25,y,amber,dot/5);
  y+=dot*11;
  if(arrival)drawText(c,'ПРИБЫТИЕ  '+arrival,25,y,'#b98a3b',dot/5);
  else if(departure)drawText(c,'ПРИБЫТИЕ  --:--',25,y,dim,dot/5);
@@ -176,7 +176,7 @@ function renderBoard(){
  const nxt=nextArrival();
  if(nxt)drawText(c,fitText('СЛЕДУЮЩАЯ  '+nxt.stop.station,max),25,y,'#d7a24a',dot/5);
  c.fillStyle='#261b0c';c.fillRect(22,h-20,w-44,1);
- drawText(c,fitText(phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='departed'?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ',Math.floor((w-50)/unit)),25,h-14,'#a8782d',dot/5);
+ drawText(c,fitText(phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='running'&&blinkUntil&&Date.now()<blinkUntil?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ',Math.floor((w-50)/unit)),25,h-14,'#a8782d',dot/5);
 }
 function updateTimer(){
  if(!started)return;
@@ -195,7 +195,7 @@ function begin(){
  index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;blinkUntil=0;lastDrift=Date.now();nextDrift=Date.now()+24000;
  $('setup').classList.add('hidden');$('work').classList.remove('hidden');setDelay(0);
  const st=currentStop();phase=st?.arrival?'running':'idle';
- $('arriveBtn').disabled=true;$('departBtn').disabled=false;renderBoard();updateTimer();saveSession();
+ $('departBtn').disabled=false;renderBoard();updateTimer();saveSession();
  if(timer)clearInterval(timer);timer=setInterval(updateTimer,1000);
 }
 async function loadTrains(){
@@ -208,7 +208,7 @@ async function loadTrains(){
  $('startBtn').disabled=!trains.length;$('setupHint').textContent=trains.length?'Загружено поездов: '+trains.length+'. Введи время из игры.':'Поезда не найдены. Проверь подключение к Terminal.';
 }
 $('startBtn').onclick=begin;$('backBtn').onclick=()=>location.href='./';$('departBtn').onclick=()=>{if(!(phase==='arrived'||phase==='idle'))return;phase='boarding';phaseAt=Date.now();$('departurePhase').textContent='ОТМАШКА · 30 СЕКУНД';$('departBtn').disabled=true;renderBoard();saveSession()};
-$('arriveBtn').onclick=()=>{if(phase!=='arrived')return;manualHold=true;$('departurePhase').textContent='СТОЯНКА';renderBoard()};
+
 $('lateBtn').onclick=()=>{setDelay(delaySeconds-60);saveSession()};$('earlyBtn').onclick=()=>{setDelay(delaySeconds+60);saveSession()};
 $('editDelayBtn').onclick=()=>{const v=prompt('Отклонение в секундах. Плюс — нагон, минус — опоздание.',String(delaySeconds));if(v===null)return;const n=Number(v);if(Number.isFinite(n))setDelay(n);saveSession()};
 $('fullscreenBtn').onclick=async()=>{try{await document.documentElement.requestFullscreen()}catch(e){}};
