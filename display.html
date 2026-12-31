@@ -16,8 +16,8 @@ button:active{background:#383838}button:disabled{opacity:.4}
 #screen{flex:1;min-height:0;min-width:0;display:grid;place-items:center;padding:clamp(8px,2vw,28px);position:relative}
 #boardShell{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #board{display:block;max-width:100%;max-height:100%;image-rendering:pixelated}
-#timer{position:absolute;left:50%;bottom:clamp(12px,3vh,28px);transform:translateX(-50%);font-family:Consolas,monospace;font-size:clamp(18px,3vw,34px);color:var(--amber);white-space:nowrap;text-shadow:0 0 10px #9b5b13}
-#delay{position:absolute;top:14px;right:18px;color:var(--amber);font:700 clamp(14px,2vw,22px) Consolas,monospace}
+#timer{position:absolute;z-index:5;left:50%;bottom:clamp(12px,3vh,28px);transform:translateX(-50%);font-family:Consolas,monospace;font-size:clamp(18px,3vw,34px);font-weight:800;color:var(--amber);white-space:nowrap;text-shadow:0 0 10px #9b5b13;background:rgba(0,0,0,.88);border:1px solid #6f4a17;border-radius:4px;padding:8px 14px;min-width:220px;text-align:center;letter-spacing:.04em}
+#delay{position:absolute;z-index:5;top:14px;right:18px;color:var(--amber);font:700 clamp(14px,2vw,22px) Consolas,monospace;background:rgba(0,0,0,.82);padding:5px 8px;border:1px solid #503817;border-radius:3px}
 #controls{background:#111;border-top:1px solid #333;padding:10px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 #controls button{min-width:110px}#controls .danger{border-color:#754444;color:#ffaaaa}
 #smallInfo{color:#999;font:12px Consolas,monospace;padding:0 10px}
@@ -49,7 +49,7 @@ body.fullscreen #controls{opacity:.08;transition:opacity .2s}body.fullscreen #co
 const API='https://yycaxmfljqzfkjukplkz.supabase.co/functions/v1/terminal-api';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5Y2F4bWZsanF6ZmtqdWtwbGt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTM1MDEsImV4cCI6MjEwOTM2OTUwMX0.S9y6--cPU-c0uSxNHWdO6ede8uXm65iRhCyWYIKio6Y';
 const $=id=>document.getElementById(id);
-let trains=[],train=null,index=0,gameSeconds=0,clockBase=0,delaySeconds=0,lastDrift=Date.now(),nextDrift=Date.now()+24000,phase='idle',phaseAt=0,blinkUntil=0,manualHold=false,started=false,timer=null;
+let trains=[],train=null,index=0,gameSeconds=0,clockBase=0,delaySeconds=0,lastDrift=Date.now(),nextDrift=Date.now()+24000,phase='idle',phaseAt=0,blinkUntil=0,manualHold=false,started=false,timer=null,lastPaintHalfSecond=-1;
 const FONT = {};
 function glyph(ch, rows){ FONT[ch] = rows.map(r=>parseInt(r,2)); }
 glyph(' ', ['00000','00000','00000','00000','00000','00000','00000']);
@@ -166,6 +166,9 @@ function renderBoard(){
  let y=dot*9+8;
  const title=(train.number||'')+'  '+(train.name||'').toUpperCase();
  drawText(c,fitText(title,Math.floor((w-50)/pitch)),25,y,amber,dot/5);
+ const liveClock=started?clockText(gameNow()):'--:--:--';
+ const clockChars=liveClock.length, clockX=Math.max(25,w-25-clockChars*pitch);
+ drawText(c,liveClock,clockX,y,'#ffcf76',dot/5);
  y+=dot*9;
  c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
  const left=25, right=w-25, timeW=Math.max(pitch*5,Math.floor(w*.19)), depX=right-timeW, arrX=depX-timeW, stationW=arrX-left-pitch;
@@ -185,18 +188,22 @@ function renderBoard(){
    drawText(c,a,arrX,rowY,s.arrival?color:dim,dot/5);
    drawText(c,d,depX,rowY,s.departure?color:dim,dot/5);
  });
- const footerY=h-15;
- c.fillStyle='#261b0c';c.fillRect(22,h-28,w-44,1);
+ const footerY=h-34;
+ c.fillStyle='#261b0c';c.fillRect(22,h-48,w-44,1);
  const label=phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='running'&&blinkUntil&&Date.now()<blinkUntil?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ';
- drawText(c,fitText(label,Math.floor((w-50)/pitch)),25,footerY,'#a8782d',dot/5);
+ const pulse=Math.floor(Date.now()/500)%2===0;
+ drawText(c,pulse?'●':' ',25,footerY,'#ffbd45',dot/5);
+ drawText(c,fitText(label,Math.floor((w-90)/pitch)),25+pitch*2,footerY,pulse?'#ffbd45':'#a8782d',dot/5);
  const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
  if(blink&&phase==='running'){c.fillStyle='rgba(255,189,69,.08)';c.fillRect(20,dot*15,w-40,dot*10);}
 }
 function updateTimer(){
  if(!started)return;
  const now=gameNow(),nxt=nextArrival(),eta=nxt?nxt.time-delaySeconds-now:null;
- $('timer').textContent=eta===null?'КОНЕЧНАЯ СТАНЦИЯ':(eta>=0?'ДО ПРИБЫТИЯ ':'ОТСТАВАНИЕ ')+clockText(Math.abs(eta));
+ $('timer').textContent=eta===null?'КОНЕЧНАЯ СТАНЦИЯ':(eta>=0?'ДО ПРИБЫТИЯ ':'ОПОЗДАНИЕ ')+clockText(Math.abs(eta));
  $('smallInfo').textContent='ИГРОВОЕ ВРЕМЯ '+clockText(now)+' · '+train.number+' · '+(index+1)+'/'+train.stops.length;
+ $('timer').style.display='block';
+ if(Math.floor(Date.now()/500)!==lastPaintHalfSecond){lastPaintHalfSecond=Math.floor(Date.now()/500);renderBoard();}
  if(phase==='running'&&nxt&&eta<=0){index=nxt.i;phase='arrived';manualHold=false;blinkUntil=0;setDelay(delaySeconds);$('departurePhase').textContent='';renderBoard();saveSession()}
  if(phase==='boarding'&&Date.now()-phaseAt>=30000){phase='running';phaseAt=Date.now();blinkUntil=Date.now()+60000;$('departurePhase').textContent='ПОЕЗД ОТПРАВЛЯЕТСЯ';$('departBtn').disabled=true;renderBoard();saveSession()}
  if(phase==='running'&&blinkUntil&&Date.now()>=blinkUntil){blinkUntil=0;$('departurePhase').textContent='';renderBoard();saveSession()}
@@ -208,11 +215,11 @@ function saveSession(){try{localStorage.setItem('terminal_display_session',JSON.
 function begin(){
  const t=$('trainSelect').value;train=trains.find(x=>x.number===t);if(!train)return;
  const secs=parseTime($('gameTime').value);if(secs===null){alert('Введи игровое время');return}
- index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;blinkUntil=0;lastDrift=Date.now();nextDrift=Date.now()+24000;
+ index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;lastPaintHalfSecond=-1;blinkUntil=0;lastDrift=Date.now();nextDrift=Date.now()+24000;
  $('setup').classList.add('hidden');$('work').classList.remove('hidden');setDelay(0);
  const st=currentStop();phase=st?.arrival?'running':'idle';
  $('departBtn').disabled=false;renderBoard();updateTimer();saveSession();
- if(timer)clearInterval(timer);timer=setInterval(updateTimer,1000);
+ if(timer)clearInterval(timer);timer=setInterval(updateTimer,250);
 }
 async function loadTrains(){
  $('setupHint').textContent='Подключаюсь к общей базе Terminal…';
