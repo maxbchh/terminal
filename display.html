@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050505"><title>Табло · Terminal</title>
+<style>
+:root{color-scheme:dark;--amber:#ffbd45;--dim:#795a24;--black:#030303}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;color:#eee;font-family:Arial,sans-serif}
+body{min-height:100dvh}.hidden{display:none!important}
+#setup{min-height:100dvh;display:grid;place-items:center;padding:22px;background:#080808}
+.setup-box{width:min(560px,100%);border:1px solid #353535;background:#111;padding:24px;border-radius:8px}
+h1{font-size:23px;margin:0 0 20px;font-weight:650}label{display:block;color:#aaa;font-size:13px;margin:14px 0 6px}
+input,select,button{font:inherit}input,select{width:100%;background:#080808;color:#fff;border:1px solid #555;padding:13px;border-radius:4px}
+button{border:1px solid #555;background:#202020;color:#eee;padding:12px 16px;border-radius:4px;cursor:pointer}
+button:active{background:#383838}button:disabled{opacity:.4}
+.primary{background:#a66a13;border-color:#c98c2e;color:#080808;font-weight:700}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#work{height:100dvh;display:flex;flex-direction:column;background:#000}
+#screen{flex:1;min-height:0;display:grid;place-items:center;padding:clamp(8px,2vw,28px);position:relative}
+#boardShell{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#board{display:block;max-width:100%;max-height:100%;image-rendering:pixelated}
+#timer{position:absolute;left:50%;bottom:clamp(12px,3vh,28px);transform:translateX(-50%);font-family:Consolas,monospace;font-size:clamp(18px,3vw,34px);color:var(--amber);white-space:nowrap;text-shadow:0 0 10px #9b5b13}
+#delay{position:absolute;top:14px;right:18px;color:var(--amber);font:700 clamp(14px,2vw,22px) Consolas,monospace}
+#controls{background:#111;border-top:1px solid #333;padding:10px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+#controls button{min-width:110px}#controls .danger{border-color:#754444;color:#ffaaaa}
+#smallInfo{color:#999;font:12px Consolas,monospace;padding:0 10px}
+#departurePhase{color:#ffcf76;font:12px Consolas,monospace;min-width:150px;text-align:center}
+@media(max-width:600px){#controls{gap:6px;padding:8px}#controls button{min-width:0;flex:1 1 28%;padding:11px 6px;font-size:13px}#smallInfo{width:100%;text-align:center;order:5}}
+body.fullscreen #controls{opacity:.08;transition:opacity .2s}body.fullscreen #controls:hover{opacity:1}
+</style></head><body>
+<section id="setup"><div class="setup-box">
+<h1>ТАБЛО МАШИНИСТА</h1>
+<label for="gameTime">Игровое время при запуске</label><input id="gameTime" type="time" step="1" value="09:03:00">
+<label for="trainSelect">Поезд из общей базы Terminal</label><select id="trainSelect"><option value="">Загрузка поездов…</option></select>
+<div id="setupHint" style="color:#aaa;font-size:12px;margin-top:10px">Выбери поезд и укажи время, которое сейчас показывает игра.</div>
+<div class="actions"><button class="primary" id="startBtn" disabled>Открыть табло</button><button id="backBtn">Назад в Terminal</button></div>
+</div></section>
+<section id="work" class="hidden">
+<div id="screen"><div id="boardShell"><canvas id="board"></canvas></div><div id="delay">+00:00</div><div id="timer">ДО ПРИБЫТИЯ 00:00</div></div>
+<div id="controls">
+<button id="arriveBtn" class="primary">Прибытие</button>
+<button id="departBtn" class="primary">Отправление</button>
+<button id="lateBtn">−1 мин</button>
+<button id="earlyBtn">+1 мин</button>
+<button id="editDelayBtn">Ввести отклонение</button>
+<button id="fullscreenBtn">Во весь экран</button>
+<button id="resetBtn" class="danger">Сброс рейса</button>
+<span id="departurePhase"></span><span id="smallInfo"></span>
+</div></section>
+<script>
+const API='https://yycaxmfljqzfkjukplkz.supabase.co/functions/v1/terminal-api';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5Y2F4bWZsanF6ZmtqdWtwbGt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTM1MDEsImV4cCI6MjEwOTM2OTUwMX0.S9y6--cPU-c0uSxNHWdO6ede8uXm65iRhCyWYIKio6Y';
+const $=id=>document.getElementById(id);
+let trains=[],train=null,index=0,gameSeconds=0,clockBase=0,delaySeconds=0,lastDrift=0,phase='idle',phaseAt=0,blinkUntil=0,manualHold=false,started=false,timer=null;
+const FONT = {};
+function glyph(ch, rows){ FONT[ch] = rows.map(r=>parseInt(r,2)); }
+glyph(' ', ['00000','00000','00000','00000','00000','00000','00000']);
+glyph('0', ['01110','10001','10011','10101','11001','10001','01110']);
+glyph('1', ['00100','01100','00100','00100','00100','00100','01110']);
+glyph('2', ['01110','10001','00001','00010','00100','01000','11111']);
+glyph('3', ['11111','00010','00100','00010','00001','10001','01110']);
+glyph('4', ['00010','00110','01010','10010','11111','00010','00010']);
+glyph('5', ['11111','10000','11110','00001','00001','10001','01110']);
+glyph('6', ['00110','01000','10000','11110','10001','10001','01110']);
+glyph('7', ['11111','00001','00010','00100','01000','01000','01000']);
+glyph('8', ['01110','10001','10001','01110','10001','10001','01110']);
+glyph('9', ['01110','10001','10001','01111','00001','00010','01100']);
+glyph('А', ['01110','10001','10001','11111','10001','10001','10001']);
+glyph('Б', ['11111','10000','10000','11110','10001','10001','11110']);
+glyph('В', ['11110','10001','10001','11110','10001','10001','11110']);
+glyph('Г', ['11111','10000','10000','10000','10000','10000','10000']);
+glyph('Д', ['00110','01010','01010','01010','01010','11111','10001']);
+glyph('Е', ['11111','10000','10000','11110','10000','10000','11111']);
+glyph('Ё', ['01010','00000','11111','10000','11110','10000','11111']);
+glyph('Ж', ['10101','10101','10101','01110','10101','10101','10101']);
+glyph('З', ['01110','10001','00001','00110','00001','10001','01110']);
+glyph('И', ['10001','10001','10011','10101','11001','10001','10001']);
+glyph('Й', ['01010','10001','10011','10101','11001','10001','10001']);
+glyph('К', ['10001','10010','10100','11000','10100','10010','10001']);
+glyph('Л', ['00111','01001','01001','01001','01001','01001','10001']);
+glyph('М', ['10001','11011','10101','10101','10001','10001','10001']);
+glyph('Н', ['10001','10001','10001','11111','10001','10001','10001']);
+glyph('О', ['01110','10001','10001','10001','10001','10001','01110']);
+glyph('П', ['11111','10001','10001','10001','10001','10001','10001']);
+glyph('Р', ['11110','10001','10001','11110','10000','10000','10000']);
+glyph('С', ['01110','10001','10000','10000','10000','10001','01110']);
+glyph('Т', ['11111','00100','00100','00100','00100','00100','00100']);
+glyph('У', ['10001','10001','10001','01111','00001','00010','01100']);
+glyph('Ф', ['00100','01110','10101','10101','10101','01110','00100']);
+glyph('Х', ['10001','10001','01010','00100','01010','10001','10001']);
+glyph('Ц', ['10010','10010','10010','10010','10010','11111','00001']);
+glyph('Ч', ['10001','10001','10001','01111','00001','00001','00001']);
+glyph('Ш', ['10101','10101','10101','10101','10101','10101','11111']);
+glyph('Щ', ['10101','10101','10101','10101','10101','11111','00001']);
+glyph('Ъ', ['11000','01000','01000','01110','01001','01001','01110']);
+glyph('Ы', ['10001','10001','10001','11101','10011','10011','11101']);
+glyph('Ь', ['10000','10000','10000','11110','10001','10001','11110']);
+glyph('Э', ['01110','10001','00001','00111','00001','10001','01110']);
+glyph('Ю', ['10110','11001','11001','11001','11001','11001','10110']);
+glyph('Я', ['01111','10001','10001','01111','00101','01001','10001']);
+glyph('D', ['11110','10001','10001','10001','10001','10001','11110']);
+glyph('F', ['11111','10000','10000','11110','10000','10000','10000']);
+glyph('G', ['01110','10001','10000','10111','10001','10001','01111']);
+glyph('I', ['01110','00100','00100','00100','00100','00100','01110']);
+glyph('L', ['10000','10000','10000','10000','10000','10000','11111']);
+glyph('N', ['10001','11001','10101','10011','10001','10001','10001']);
+glyph('R', ['11110','10001','10001','11110','10100','10010','10001']);
+glyph('S', ['01111','10000','10000','01110','00001','00001','11110']);
+glyph('U', ['10001','10001','10001','10001','10001','10001','01110']);
+glyph('V', ['10001','10001','10001','10001','10001','01010','00100']);
+glyph('W', ['10001','10001','10001','10101','10101','11011','10001']);
+glyph('Z', ['11111','00001','00010','00100','01000','10000','11111']);
+glyph('.', ['00000','00000','00000','00000','00000','01100','01100']);
+glyph(',', ['00000','00000','00000','00000','00000','00100','01000']);
+glyph(':', ['00000','00100','00100','00000','00100','00100','00000']);
+glyph('!', ['00100','00100','00100','00100','00100','00000','00100']);
+glyph('?', ['01110','10001','00001','00110','00100','00000','00100']);
+glyph('-', ['00000','00000','00000','01110','00000','00000','00000']);
+glyph('—', ['00000','00000','00000','11111','00000','00000','00000']);
+glyph('–', ['00000','00000','00000','11111','00000','00000','00000']);
+glyph('/', ['00001','00010','00010','00100','01000','01000','10000']);
+glyph('(', ['00010','00100','01000','01000','01000','00100','00010']);
+glyph(')', ['01000','00100','00010','00010','00010','00100','01000']);
+glyph('+', ['00000','00100','00100','11111','00100','00100','00000']);
+glyph('№', ['10100','11100','11111','11111','10111','10100','10111']);
+glyph("'", ['00100','00100','00000','00000','00000','00000','00000']);
+glyph('…', ['00000','00000','00000','00000','00000','00000','10101']);
+glyph('·', ['00000','00000','00000','00100','00000','00000','00000']);
+glyph('«', ['00101','01010','10100','01010','00101','00000','00000']);
+glyph('»', ['10100','01010','00101','01010','10100','00000','00000']);
+glyph('\uE001', ['00000','00100','01110','11111','01110','00100','00000']);
+glyph('\uE002', ['01010','11111','01010','00000','01010','11111','01010']);
+glyph('\uE003', ['00000','01110','01010','01010','01010','01110','00000']);
+glyph('\uE004', ['00100','01110','11011','01110','00100','00000','00000']);
+glyph('\uE005', ['11011','01110','00100','01110','11011','00000','00000']);
+glyph('\uE006', ['00100','10101','01110','11111','01110','10101','00100']);
+glyph('\uE007', ['10001','01010','00100','01010','10001','00000','11111']);
+const LAT = {A:'А',B:'В',C:'С',E:'Е',H:'Н',K:'К',M:'М',O:'О',P:'Р',S:'С',T:'Т',X:'Х',Y:'У'};
+function glyphOf(ch){
+  ch = ch.toUpperCase();
+  if(LAT[ch]) ch = LAT[ch];
+  return FONT[ch] || FONT[' '];
+}
+
+
+function glyphOf(ch){ch=ch.toUpperCase();const lat={A:'А',B:'В',C:'С',E:'Е',H:'Н',K:'К',M:'М',O:'О',P:'Р',S:'С',T:'Т',X:'Х',Y:'У'};if(lat[ch])ch=lat[ch];return FONT[ch]||FONT[' ']}
+const P=5,GAP=1,CHAR=6*P,ROW=8*P;
+function drawText(ctx,str,x,y,color,scale=1){const dot=P*scale;for(let i=0;i<str.length;i++){const rows=glyphOf(str[i]);for(let r=0;r<7;r++)for(let c=0;c<5;c++)if(rows[r]&(16>>c)){ctx.fillStyle=color;ctx.fillRect(x+(i*6+c)*dot,y+r*dot,dot-1,dot-1)}}}
+function fitText(s,maxChars){s=String(s||'').toUpperCase();return s.length>maxChars?s.slice(0,maxChars-1)+'…':s}
+function clockText(sec){sec=((Math.floor(sec)%86400)+86400)%86400;const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')}
+function parseTime(t){if(!t)return null;const m=String(t).match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);return m?Number(m[1])*3600+Number(m[2])*60+Number(m[3]||0):null}
+function scheduledArrival(){return parseTime(train?.stops?.[index]?.arrival)}
+function scheduledDeparture(){return parseTime(train?.stops?.[index]?.departure)}
+function currentStop(){return train?.stops?.[index]||null}
+function nextArrival(){for(let i=index+1;i<(train?.stops||[]).length;i++){const a=parseTime(train.stops[i].arrival);if(a!==null)return {i,time:a,stop:train.stops[i]}}return null}
+function signed(sec){const sign=sec>0?'+':sec<0?'−':'';const a=Math.abs(Math.round(sec));return sign+String(Math.floor(a/60)).padStart(2,'0')+':'+String(a%60).padStart(2,'0')}
+function gameNow(){return gameSeconds+(Date.now()-clockBase)/1000}
+function setDelay(v){delaySeconds=Math.round(v);$('delay').textContent=signed(delaySeconds);$('delay').style.color=delaySeconds<0?'#ff6868':'#ffbd45'}
+function renderBoard(){
+ const canvas=$('board'),shell=$('boardShell'),w=Math.max(360,Math.min(1500,shell.clientWidth)),h=Math.max(190,Math.min(620,shell.clientHeight));
+ const ratio=Math.min(window.devicePixelRatio||1,2);canvas.width=w*ratio;canvas.height=h*ratio;canvas.style.width=w+'px';canvas.style.height=h+'px';
+ const c=canvas.getContext('2d');c.scale(ratio,ratio);c.fillStyle='#030303';c.fillRect(0,0,w,h);
+ const dot=Math.max(2,Math.min(5,Math.floor(w/250)));const unit=6*dot;const max=Math.floor((w-50)/unit);const amber='#ffbd45',dim='#72501e';
+ const stop=currentStop(),arrival=stop?.arrival,departure=stop?.departure;
+ const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
+ let y=Math.max(22,Math.floor(h*.12));
+ const title=(train.number||'')+'  '+(train.name||'').toUpperCase();
+ drawText(c,fitText(title,max),25,y,amber,dot/5);y+=dot*12;
+ c.fillStyle='#503817';c.fillRect(22,y,w-44,1);y+=dot*5;
+ const station=stop?.station||'СТАНЦИЯ НЕ УКАЗАНА';
+ if(!(phase==='departed'&&blink))drawText(c,fitText(station,max),25,y,blink?'#050505':amber,dot/5);
+ y+=dot*11;
+ if(arrival)drawText(c,'ПРИБЫТИЕ  '+arrival,25,y,'#b98a3b',dot/5);
+ else if(departure)drawText(c,'ПРИБЫТИЕ  --:--',25,y,dim,dot/5);
+ y+=dot*9;
+ if(departure)drawText(c,'ОТПРАВЛЕНИЕ  '+departure,25,y,'#b98a3b',dot/5);
+ else drawText(c,'ОТПРАВЛЕНИЕ  --:--',25,y,dim,dot/5);
+ y+=dot*11;
+ const nxt=nextArrival();
+ if(nxt)drawText(c,fitText('СЛЕДУЮЩАЯ  '+nxt.stop.station,max),25,y,'#d7a24a',dot/5);
+ c.fillStyle='#261b0c';c.fillRect(22,h-20,w-44,1);
+ drawText(c,fitText(phase==='boarding'?'ОТМАШКА ПРОВОДНИКОВ':phase==='departed'?'ОТПРАВЛЕНИЕ':phase==='arrived'?'ПРИБЫТИЕ':phase==='running'?'В ПУТИ':'ОЖИДАНИЕ',Math.floor((w-50)/unit)),25,h-14,'#a8782d',dot/5);
+}
+function updateTimer(){
+ if(!started)return;
+ const now=gameNow(),nxt=nextArrival(),eta=nxt?nxt.time+delaySeconds-now:null;
+ $('timer').textContent=eta===null?'КОНЕЧНАЯ СТАНЦИЯ':(eta>=0?'ДО ПРИБЫТИЯ ':'ОТСТАВАНИЕ ')+clockText(Math.abs(eta));
+ $('smallInfo').textContent='ИГРОВОЕ ВРЕМЯ '+clockText(now)+' · '+train.number+' · '+(index+1)+'/'+train.stops.length;
+ if(phase==='running'&&nxt&&eta<=0){index=nxt.i;phase='arrived';manualHold=false;blinkUntil=0;setDelay(delaySeconds);$('departurePhase').textContent='';renderBoard();saveSession()}
+ if(phase==='boarding'&&Date.now()-phaseAt>=30000){phase='departed';phaseAt=Date.now();blinkUntil=Date.now()+60000;$('departurePhase').textContent='ОТМАШКА ЗАВЕРШЕНА';$('departBtn').disabled=true;renderBoard()}
+ if(phase==='departed'&&Date.now()>=blinkUntil){phase='running';$('departurePhase').textContent='';$('departBtn').disabled=false;clockBase=Date.now()-(gameNow()-gameSeconds)*1000;renderBoard();saveSession()}
+ $('arriveBtn').disabled=phase!=='arrived'&&phase!=='idle';
+ $('departBtn').disabled=!(phase==='arrived'||phase==='idle');
+ $('timer').style.color=eta!==null&&eta<0?'#ff7777':'#ffbd45';
+}
+function saveSession(){try{localStorage.setItem('terminal_display_session',JSON.stringify({number:train?.number,index,gameSeconds:gameNow(),delaySeconds,phase}))}catch(e){}}
+function begin(){
+ const t=$('trainSelect').value;train=trains.find(x=>x.number===t);if(!train)return;
+ const secs=parseTime($('gameTime').value);if(secs===null){alert('Введи игровое время');return}
+ index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;blinkUntil=0;
+ $('setup').classList.add('hidden');$('work').classList.remove('hidden');setDelay(0);
+ const st=currentStop();phase=st?.arrival?'running':'idle';
+ $('arriveBtn').disabled=true;$('departBtn').disabled=false;renderBoard();updateTimer();saveSession();
+ if(timer)clearInterval(timer);timer=setInterval(updateTimer,1000);
+}
+async function loadTrains(){
+ $('setupHint').textContent='Подключаюсь к общей базе Terminal…';
+ try{const r=await fetch(API+'?action=bootstrap',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);trains=Object.values(j.db?.sections||{}).flatMap(s=>s.trains||[])}
+ catch(e){$('setupHint').textContent='Общая база недоступна: '+e.message+' · можно повторить загрузку.';trains=[]}
+ const sel=$('trainSelect');sel.innerHTML='<option value="">Выбери поезд</option>';
+ trains.sort((a,b)=>String(a.number).localeCompare(String(b.number),'ru',{numeric:true})).forEach(t=>{const o=document.createElement('option');o.value=t.number;o.textContent=t.number+' · '+(t.name||'')+' · '+(t.message||t.route||'');sel.appendChild(o)});
+ if(trains.some(t=>t.number==='133Ч'))sel.value='133Ч';
+ $('startBtn').disabled=!trains.length;$('setupHint').textContent=trains.length?'Загружено поездов: '+trains.length+'. Введи время из игры.':'Поезда не найдены. Проверь подключение к Terminal.';
+}
+$('startBtn').onclick=begin;$('backBtn').onclick=()=>location.href='./';$('departBtn').onclick=()=>{if(!(phase==='arrived'||phase==='idle'))return;phase='boarding';phaseAt=Date.now();$('departurePhase').textContent='ОТМАШКА · 30 СЕКУНД';$('departBtn').disabled=true;renderBoard();saveSession()};
+$('arriveBtn').onclick=()=>{if(phase!=='arrived')return;manualHold=true;$('departurePhase').textContent='СТОЯНКА';renderBoard()};
+$('lateBtn').onclick=()=>{setDelay(delaySeconds-60);saveSession()};$('earlyBtn').onclick=()=>{setDelay(delaySeconds+60);saveSession()};
+$('editDelayBtn').onclick=()=>{const v=prompt('Отклонение в секундах. Плюс — нагон, минус — опоздание.',String(delaySeconds));if(v===null)return;const n=Number(v);if(Number.isFinite(n))setDelay(n);saveSession()};
+$('fullscreenBtn').onclick=async()=>{try{await document.documentElement.requestFullscreen()}catch(e){}};
+$('resetBtn').onclick=()=>{if(!confirm('Сбросить текущий рейс?'))return;clearInterval(timer);started=false;train=null;$('work').classList.add('hidden');$('setup').classList.remove('hidden')};
+document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('fullscreen',!!document.fullscreenElement));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.fullscreenElement)document.exitFullscreen()});
+window.addEventListener('resize',()=>{if(started)renderBoard()});
+loadTrains();
+</script></body></html>
