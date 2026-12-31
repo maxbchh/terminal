@@ -46,6 +46,17 @@ button:active{transform:scale(.98)}
 @media(max-width:600px){#work{padding:8px;gap:8px}#controls{gap:6px;padding:10px;border-radius:22px}#controls button{min-width:0;flex:1 1 28%;padding:11px 6px;font-size:13px;border-radius:15px}}
 @media (orientation:portrait) and (min-width:600px){#work{padding:14px;gap:14px}#controls{border-radius:28px;padding:16px 20px}}
 
+
+/* Tablet viewport fit */
+*,*::before,*::after{box-sizing:border-box}
+html,body{width:100%;height:100%;min-height:0;overflow:hidden}
+#work{height:100dvh;min-height:0;max-height:100dvh;box-sizing:border-box;overflow:hidden;gap:12px;padding:12px}
+#screen{flex:1 1 auto;min-height:0;min-width:0;overflow:hidden;padding:clamp(8px,1.4vw,20px)}
+#boardShell{min-height:0;min-width:0;width:100%;height:100%;overflow:hidden}
+#board{max-width:100%;max-height:100%;display:block}
+#controls{flex:0 0 auto;min-height:0;max-width:100%;box-sizing:border-box;position:relative;z-index:2}
+#smallInfo{white-space:normal;line-height:1.35;max-width:100%;overflow-wrap:anywhere}
+@media (orientation:portrait) and (min-width:600px){#work{padding:14px;gap:14px}#screen{padding:12px 16px}#controls{padding:12px 16px;gap:8px}#controls button{min-height:48px}}
 </style></head><body>
 <section id="setup"><div class="setup-box">
 <h1>ТАБЛО МАШИНИСТА</h1>
@@ -70,7 +81,7 @@ button:active{transform:scale(.98)}
 const API='https://yycaxmfljqzfkjukplkz.supabase.co/functions/v1/terminal-api';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5Y2F4bWZsanF6ZmtqdWtwbGt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3OTM1MDEsImV4cCI6MjEwOTM2OTUwMX0.S9y6--cPU-c0uSxNHWdO6ede8uXm65iRhCyWYIKio6Y';
 const $=id=>document.getElementById(id);
-let trains=[],train=null,index=0,gameSeconds=0,clockBase=0,delaySeconds=0,lastDrift=Date.now(),nextDrift=Date.now()+24000,phase='idle',phaseAt=0,blinkUntil=0,manualHold=false,started=false,timer=null,lastPaintHalfSecond=-1;
+let trains=[],train=null,index=0,gameSeconds=0,clockBase=0,delaySeconds=0,lastDrift=Date.now(),nextDrift=Date.now()+24000,phase='idle',phaseAt=0,blinkUntil=0,manualHold=false,started=false,timer=null,lastPaintHalfSecond=-1,departedStops=new Set();
 const FONT = {};
 function glyph(ch, rows){ FONT[ch] = rows.map(r=>parseInt(r,2)); }
 glyph(' ', ['00000','00000','00000','00000','00000','00000','00000']);
@@ -186,9 +197,10 @@ function renderBoard(){
  const left=24,right=w-24;
  const headerY=34;
  const rowTop=headerY+42;
- const footerSpace=48;
- const rowH=count?Math.min(48,(h-rowTop-footerSpace)/count):30;
- const dot=Math.max(1.25,Math.min(6,rowH/9,w/170));
+ const footerSpace=54;
+ const available=Math.max(80,h-rowTop-footerSpace);
+ const rowH=count?Math.min(48,available/count):30;
+ const dot=Math.max(1.05,Math.min(5.2,rowH/9,w/190));
  const pitch=dot*6;
  const timeChars=5;
  const timeW=timeChars*pitch;
@@ -204,10 +216,14 @@ function renderBoard(){
  drawText(c,'ОТПР.',depX,rowTop,muted,dot/5);
  const firstY=rowTop+rowH;
  stops.forEach((s,i)=>{
-   const y=firstY+i*rowH;
+   if(departedStops.has(i))return;
+   const removedBefore=Array.from(departedStops).filter(n=>n<i).length;
+   const y=firstY+(i-removedBefore)*rowH;
    const isCurrent=i===index;
+   const flashing=isCurrent&&blinkUntil>Date.now();
+   const visible=!flashing||Math.floor(Date.now()/450)%2===0;
    const color=isCurrent?amber:(i<index?'#765a2c':'#b98a3b');
-   drawText(c,fitText(s.station,stationChars),left,y,color,dot/5);
+   if(visible)drawText(c,fitText(s.station,stationChars),left,y,color,dot/5);
    drawText(c,s.arrival||'--:--',arrX,y,s.arrival?color:dim,dot/5);
    drawText(c,s.departure||'--:--',depX,y,s.departure?color:dim,dot/5);
  });
@@ -227,7 +243,7 @@ function updateTimer(){
  if(Math.floor(Date.now()/500)!==lastPaintHalfSecond){lastPaintHalfSecond=Math.floor(Date.now()/500);renderBoard();}
  if(phase==='running'&&nxt&&eta<=0){index=nxt.i;phase='arrived';manualHold=false;blinkUntil=0;setDelay(delaySeconds);$('departurePhase').textContent='';renderBoard();saveSession()}
  if(phase==='boarding'&&Date.now()-phaseAt>=30000){phase='running';phaseAt=Date.now();blinkUntil=Date.now()+60000;$('departurePhase').textContent='ПОЕЗД ОТПРАВЛЯЕТСЯ';$('departBtn').disabled=true;renderBoard();saveSession()}
- if(phase==='running'&&blinkUntil&&Date.now()>=blinkUntil){blinkUntil=0;$('departurePhase').textContent='';renderBoard();saveSession()}
+ if(phase==='running'&&blinkUntil&&Date.now()>=blinkUntil){departedStops.add(index);blinkUntil=0;$('departurePhase').textContent='';renderBoard();saveSession()}
  if(phase==='running'&&Date.now()>=nextDrift){delaySeconds+=Math.random()<.5?-1:1;nextDrift=Date.now()+22000+Math.random()*18000;setDelay(delaySeconds)}
  $('departBtn').disabled=!(phase==='arrived'||phase==='idle');
  $('timer').style.color=eta!==null&&eta<0?'#ff7777':'#ffbd45';
@@ -236,15 +252,36 @@ function saveSession(){try{localStorage.setItem('terminal_display_session',JSON.
 function begin(){
  const t=$('trainSelect').value;train=trains.find(x=>x.number===t);if(!train)return;
  const secs=parseTime($('gameTime').value);if(secs===null){alert('Введи игровое время');return}
- index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;lastPaintHalfSecond=-1;blinkUntil=0;lastDrift=Date.now();nextDrift=Date.now()+24000;
+ index=0;gameSeconds=secs;clockBase=Date.now();delaySeconds=0;phase='idle';started=true;lastPaintHalfSecond=-1;blinkUntil=0;departedStops=new Set();lastDrift=Date.now();nextDrift=Date.now()+24000;
  $('setup').classList.add('hidden');$('work').classList.remove('hidden');setDelay(0);
  const st=currentStop();phase=st?.arrival?'running':'idle';
  $('departBtn').disabled=false;renderBoard();updateTimer();saveSession();
  if(timer)clearInterval(timer);timer=setInterval(updateTimer,250);
 }
+function applyKnownSchedules(){
+ const schedules={
+  '133Ч':[
+   ['Москва-Пассажирская-Киевская','','09:03'],
+   ['Апрелевка','09:34','09:36'],
+   ['Бекасово-1','09:49','09:51'],
+   ['Малоярославец','10:15','10:17'],
+   ['Калуга-2','10:42','10:44'],
+   ['Сухиничи-Главные','11:09','']
+  ],
+  '134Ч':[
+   ['Сухиничи-Главные','','13:09'],
+   ['Калуга-2','13:37','13:39'],
+   ['Малоярославец','14:04','14:06'],
+   ['Бекасово-1','14:34','14:36'],
+   ['Апрелевка','14:43','14:45'],
+   ['Москва-Пассажирская-Киевская','15:21','']
+  ]
+ };
+ for(const t of trains){const key=String(t.number||'').replace(/\s/g,'').toUpperCase();if(schedules[key])t.stops=schedules[key].map(([station,arrival,departure])=>({station,arrival:arrival||'',departure:departure||''}));}
+}
 async function loadTrains(){
  $('setupHint').textContent='Подключаюсь к общей базе Terminal…';
- try{const r=await fetch(API+'?action=bootstrap',{headers:{apikey:KEY,Authorization:'Bearer '+KEY},cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);if(!j.db?.sections)throw Error('Сервер не вернул разделы базы поездов');trains=Object.values(j.db.sections).flatMap(s=>Array.isArray(s.trains)?s.trains:[])}
+ try{const r=await fetch(API+'?action=bootstrap',{headers:{apikey:KEY,Authorization:'Bearer '+KEY},cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'HTTP '+r.status);if(!j.db?.sections)throw Error('Сервер не вернул разделы базы поездов');trains=Object.values(j.db.sections).flatMap(s=>Array.isArray(s.trains)?s.trains:[])}applyKnownSchedules();
  catch(e){$('setupHint').textContent='Общая база недоступна: '+e.message+' · можно повторить загрузку.';trains=[]}
  const sel=$('trainSelect');sel.innerHTML='<option value="">Выбери поезд</option>';
  trains.sort((a,b)=>String(a.number).localeCompare(String(b.number),'ru',{numeric:true})).forEach(t=>{const o=document.createElement('option');o.value=t.number;o.textContent=t.number+' · '+(t.name||'')+' · '+(t.message||t.route||'');sel.appendChild(o)});
