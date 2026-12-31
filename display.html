@@ -142,7 +142,7 @@ function glyphOf(ch){
 
 function glyphOf(ch){ch=ch.toUpperCase();const lat={A:'А',B:'В',C:'С',E:'Е',H:'Н',K:'К',M:'М',O:'О',P:'Р',S:'С',T:'Т',X:'Х',Y:'У'};if(lat[ch])ch=lat[ch];return FONT[ch]||FONT[' ']}
 const P=5,GAP=1,CHAR=6*P,ROW=8*P;
-function drawText(ctx,str,x,y,color,scale=1){const dot=P*scale;for(let i=0;i<str.length;i++){const rows=glyphOf(str[i]);for(let r=0;r<7;r++)for(let c=0;c<5;c++)if(rows[r]&(16>>c)){ctx.fillStyle=color;ctx.fillRect(x+(i*6+c)*dot,y+r*dot,dot-1,dot-1)}}}
+function drawText(ctx,str,x,y,color,scale=1){const dot=P*scale;for(let i=0;i<str.length;i++){const rows=glyphOf(str[i]);for(let r=0;r<7;r++)for(let c=0;c<5;c++)if(rows[r]&(16>>c)){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x+(i*6+c)*dot+dot/2,y+r*dot+dot/2,Math.max(.7,dot*.42),0,Math.PI*2);ctx.fill()}}}
 function fitText(s,maxChars){s=String(s||'').toUpperCase();return s.length>maxChars?s.slice(0,maxChars-1)+'…':s}
 function clockText(sec){sec=((Math.floor(sec)%86400)+86400)%86400;const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')}
 function parseTime(t){if(!t)return null;const m=String(t).match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);return m?Number(m[1])*3600+Number(m[2])*60+Number(m[3]||0):null}
@@ -157,7 +157,7 @@ function renderBoard(){
  const canvas=$('board'),shell=$('boardShell'),w=Math.max(360,Math.min(1500,shell.clientWidth)),h=Math.max(190,Math.min(620,shell.clientHeight));
  const ratio=Math.min(window.devicePixelRatio||1,2);canvas.width=w*ratio;canvas.height=h*ratio;canvas.style.width=w+'px';canvas.style.height=h+'px';
  const c=canvas.getContext('2d');c.scale(ratio,ratio);c.fillStyle='#030303';c.fillRect(0,0,w,h);
- const dot=Math.max(2,Math.min(5,Math.floor(w/250)));const unit=6*dot;const max=Math.floor((w-50)/unit);const amber='#ffbd45',dim='#72501e';
+ const dot=Math.max(2,Math.min(5,Math.floor(w/250)));const unit=6*dot;const max=Math.floor((w-50)/unit);const amber='#ffbd45',dim='#72501e';c.fillStyle='rgba(255,189,69,.055)';for(let gy=8;gy<h-8;gy+=dot*2)for(let gx=8;gx<w-8;gx+=dot*2)c.fillRect(gx,gy,1,1);
  const stop=currentStop(),arrival=stop?.arrival,departure=stop?.departure;
  const blink=Date.now()<blinkUntil&&Math.floor(Date.now()/550)%2===0;
  let y=Math.max(22,Math.floor(h*.12));
