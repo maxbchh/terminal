@@ -1,4 +1,4 @@
-const CACHE_NAME = "mjd-terminal-shell-v3";
+const CACHE_NAME = "mjd-terminal-shell-v4";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./display.html"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
